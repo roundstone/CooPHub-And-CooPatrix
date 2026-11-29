@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+/*
+ * CooPHuB & Coopatrix — Africoopers Sovereign Vault & Pan-African Modernism
+ * Style Guide Reference: docs/implementation_plans/06_WORLD_CLASS_UI_UX_STYLE_GUIDE.md
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Base Canvas & Surface Tokens — Warm Alabaster Stone */
+  --background: oklch(0.978 0.004 165);
+  --foreground: oklch(0.18 0.02 255);
+  --card: oklch(1.0 0 0);
+  --card-foreground: oklch(0.18 0.02 255);
+  --card-subtle: oklch(0.962 0.006 165);
+  --popover: oklch(1.0 0 0);
+  --popover-foreground: oklch(0.18 0.02 255);
+
+  /* Default Platform Primary: CooPHuB Sovereign Forest Emerald */
+  --primary: oklch(0.51 0.13 163);
+  --primary-foreground: oklch(0.99 0.005 163);
+  --primary-deep: oklch(0.30 0.075 164);
+  --primary-muted: oklch(0.945 0.032 163);
+
+  /* Secondary & Accents: Sovereign Harvest Gold & Terracotta */
+  --secondary: oklch(0.95 0.012 165);
+  --secondary-foreground: oklch(0.24 0.03 165);
+  --accent: oklch(0.95 0.025 163);
+  --accent-foreground: oklch(0.24 0.05 163);
+  --accent-gold: oklch(0.64 0.15 70);
+  --accent-gold-subtle: oklch(0.96 0.035 76);
+  --accent-terracotta: oklch(0.55 0.16 42);
+
+  /* Muted, Hairline Borders & 3:1 Accessible Input Boundaries */
+  --muted: oklch(0.952 0.005 255);
+  --muted-foreground: oklch(0.45 0.02 255);
+  --border: oklch(0.905 0.008 165);
+  --input: oklch(0.84 0.012 255);
+  --ring: oklch(0.51 0.13 163);
+
+  /* Semantic Status Palette (6-State Domain Vocabulary) */
+  --status-success-bg: oklch(0.962 0.035 162);
+  --status-success-border: oklch(0.85 0.08 162);
+  --status-success-fg: oklch(0.41 0.11 162);
+
+  --status-warning-bg: oklch(0.968 0.038 82);
+  --status-warning-border: oklch(0.86 0.10 78);
+  --status-warning-fg: oklch(0.46 0.13 64);
+
+  --status-danger-bg: oklch(0.962 0.028 16);
+  --status-danger-border: oklch(0.85 0.08 16);
+  --status-danger-fg: oklch(0.46 0.17 18);
+
+  --status-info-bg: oklch(0.962 0.026 236);
+  --status-info-border: oklch(0.85 0.07 236);
+  --status-info-fg: oklch(0.44 0.12 240);
+
+  --status-locked-bg: oklch(0.95 0.008 255);
+  --status-locked-border: oklch(0.85 0.015 255);
+  --status-locked-fg: oklch(0.42 0.025 255);
+
+  --status-offline-bg: oklch(0.96 0.028 295);
+  --status-offline-border: oklch(0.85 0.075 295);
+  --status-offline-fg: oklch(0.45 0.15 295);
+
+  /* Sidebar Vault Chrome — CooPHuB Deep Obsidian Forest */
+  --sidebar-bg: oklch(0.19 0.038 165);
+  --sidebar-fg: oklch(0.95 0.008 165);
+  --sidebar-muted: oklch(0.71 0.03 165);
+  --sidebar-accent: oklch(0.27 0.055 165);
+  --sidebar-border: oklch(0.26 0.04 165);
+
+  --destructive: oklch(0.53 0.19 22);
+  --destructive-foreground: oklch(0.99 0 0);
+
+  --radius: 0.625rem;
+
+  /* MANDATORY fallback for OS dark mode when no explicit light override is set */
+  @media (prefers-color-scheme: dark) {
+    --background: oklch(0.14 0.012 165);
+    --foreground: oklch(0.96 0.008 255);
+    --card: oklch(0.185 0.015 165);
+    --card-foreground: oklch(0.96 0.008 255);
+    --card-subtle: oklch(0.22 0.016 165);
+    --popover: oklch(0.19 0.015 165);
+    --popover-foreground: oklch(0.96 0.008 255);
+    --primary: oklch(0.67 0.15 162);
+    --primary-foreground: oklch(0.14 0.03 162);
+    --secondary: oklch(0.24 0.018 165);
+    --secondary-foreground: oklch(0.92 0.01 165);
+    --muted: oklch(0.23 0.014 255);
+    --muted-foreground: oklch(0.69 0.018 255);
+    --border: oklch(0.265 0.018 165);
+    --input: oklch(0.32 0.02 255);
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --background: oklch(0.978 0.004 165);
+  --foreground: oklch(0.18 0.02 255);
+  --card: oklch(1.0 0 0);
+  --card-foreground: oklch(0.18 0.02 255);
+  --card-subtle: oklch(0.962 0.006 165);
+  --popover: oklch(1.0 0 0);
+  --popover-foreground: oklch(0.18 0.02 255);
+  --primary: oklch(0.51 0.13 163);
+  --primary-foreground: oklch(0.99 0.005 163);
+  --secondary: oklch(0.95 0.012 165);
+  --secondary-foreground: oklch(0.24 0.03 165);
+  --muted: oklch(0.952 0.005 255);
+  --muted-foreground: oklch(0.45 0.02 255);
+  --border: oklch(0.905 0.008 165);
+  --input: oklch(0.84 0.012 255);
+}
+
+/* Coopatrix Operational Context Theme Override (Savannah Deep Teal + Harvest Gold) */
+[data-platform="coopatrix"] {
+  --primary: oklch(0.50 0.105 186);
+  --primary-foreground: oklch(0.99 0.005 186);
+  --primary-deep: oklch(0.31 0.07 186);
+  --primary-muted: oklch(0.942 0.03 186);
+  --accent: oklch(0.945 0.025 186);
+  --accent-foreground: oklch(0.24 0.05 186);
+  --ring: oklch(0.50 0.105 186);
+
+  --sidebar-bg: oklch(0.19 0.035 190);
+  --sidebar-fg: oklch(0.95 0.008 190);
+  --sidebar-muted: oklch(0.71 0.028 190);
+  --sidebar-accent: oklch(0.27 0.052 190);
+  --sidebar-border: oklch(0.26 0.038 190);
+}
+
+/* Dark Mode Surface & Token Overrides */
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: oklch(0.14 0.012 165);
+  --foreground: oklch(0.96 0.008 255);
+  --card: oklch(0.185 0.015 165);
+  --card-foreground: oklch(0.96 0.008 255);
+  --card-subtle: oklch(0.22 0.016 165);
+  --popover: oklch(0.19 0.015 165);
+  --popover-foreground: oklch(0.96 0.008 255);
+
+  --primary: oklch(0.67 0.15 162);
+  --primary-foreground: oklch(0.14 0.03 162);
+  --primary-deep: oklch(0.45 0.11 162);
+  --primary-muted: oklch(0.25 0.045 162);
+
+  --secondary: oklch(0.24 0.018 165);
+  --secondary-foreground: oklch(0.92 0.01 165);
+  --accent: oklch(0.25 0.035 162);
+  --accent-foreground: oklch(0.92 0.02 162);
+  --accent-gold: oklch(0.75 0.16 72);
+  --accent-gold-subtle: oklch(0.26 0.055 72);
+
+  --muted: oklch(0.23 0.014 255);
+  --muted-foreground: oklch(0.69 0.018 255);
+  --border: oklch(0.265 0.018 165);
+  --input: oklch(0.32 0.02 255);
+  --ring: oklch(0.67 0.15 162);
+
+  --status-success-bg: oklch(0.23 0.055 162);
+  --status-success-border: oklch(0.37 0.095 162);
+  --status-success-fg: oklch(0.78 0.14 162);
+
+  --status-warning-bg: oklch(0.24 0.055 75);
+  --status-warning-border: oklch(0.39 0.105 75);
+  --status-warning-fg: oklch(0.82 0.14 78);
+
+  --status-danger-bg: oklch(0.24 0.065 18);
+  --status-danger-border: oklch(0.39 0.12 18);
+  --status-danger-fg: oklch(0.78 0.15 18);
+
+  --status-info-bg: oklch(0.23 0.045 238);
+  --status-info-border: oklch(0.37 0.095 238);
+  --status-info-fg: oklch(0.78 0.12 238);
+
+  --status-locked-bg: oklch(0.23 0.014 255);
+  --status-locked-border: oklch(0.34 0.02 255);
+  --status-locked-fg: oklch(0.76 0.02 255);
+
+  --status-offline-bg: oklch(0.24 0.055 295);
+  --status-offline-border: oklch(0.38 0.105 295);
+  --status-offline-fg: oklch(0.80 0.13 295);
+}
+
+.dark[data-platform="coopatrix"],
+[data-theme="dark"][data-platform="coopatrix"] {
+  --primary: oklch(0.69 0.125 184);
+  --primary-foreground: oklch(0.14 0.03 184);
+  --ring: oklch(0.69 0.125 184);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-subtle: var(--card-subtle);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-deep: var(--primary-deep);
+  --color-primary-muted: var(--primary-muted);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-gold: var(--accent-gold);
+  --color-accent-gold-subtle: var(--accent-gold-subtle);
+  --color-accent-terracotta: var(--accent-terracotta);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-fraunces), "Fraunces", Georgia, serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Targeted typographic wrapping per modern-web-guidance (improve-text-layout-and-legibility) */
+  h1, h2, h3, h4, h5, h6 {
+    text-wrap: balance;
+  }
+
+  p, blockquote, li {
+    text-wrap: pretty;
+  }
+
+  /* Arabic RTL typographic refinement (SH-14) */
+  html[dir="rtl"] {
+    font-family: "Noto Sans Arabic", var(--font-sans);
+    line-height: 1.65;
+  }
+}
+
+/* Mandatory Tabular Numerals Utility for Financial, Serial & Control Numbers */
+.font-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Editorial & Ceremonial Display Serif Utility */
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+/* Subtle Architectural Grid Overlay for Vault Panels */
+.vault-grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}

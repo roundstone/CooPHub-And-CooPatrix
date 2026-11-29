@@ -1,0 +1,360 @@
+import type {
+  HomeDashboardSummary,
+  NotificationItem,
+} from '../types/shared-shell.types';
+import { formatCount, formatCurrency } from '@/lib/utils/formatters';
+
+/**
+ * Realistic African Cooperative Seed Data for SH-04 (Home Dashboard) & SH-05 (Notification Centre)
+ */
+export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-01',
+    title: 'Annual Account Review Escalated — Turnaround Time (TAT) Exceeded',
+    message:
+      'Abuja Highland Sorghum & Grains Farmers Union annual account submission (#AS-2026-0091) exceeded the 21-day review TAT and has been escalated to the Director’s Office.',
+    category: 'ACCOUNT_SUBMISSION',
+    platform: 'coophub',
+    createdAt: '2026-11-28T03:45:00Z',
+    isRead: false,
+    priorityTone: 'danger',
+    targetScreenId: 'AS-04',
+    targetHref: '/coophub/account-submission',
+    targetRecordRef: 'AS-2026-0091',
+    dispatchedChannels: ['IN_APP', 'EMAIL', 'SMS'],
+  },
+  {
+    id: 'notif-02',
+    title: 'New CoopReg Application Awaiting CAO Review (Ikeja Area Office)',
+    message:
+      'Ikorodu Women Fish & Poultry Producers Society completed all 9 registration steps and uploaded Form S.1 + Inaugural Meeting Minutes.',
+    category: 'REGISTRATION',
+    platform: 'coophub',
+    createdAt: '2026-11-28T02:15:00Z',
+    isRead: false,
+    priorityTone: 'warning',
+    targetScreenId: 'RG-09',
+    targetHref: '/coophub/registration',
+    targetRecordRef: 'APP-NG-LA-2026-00419',
+    dispatchedChannels: ['IN_APP', 'EMAIL'],
+  },
+  {
+    id: 'notif-03',
+    title: 'CooPay Bank Payment Evidence Uploaded for Verification',
+    message:
+      'Unity Staff Multipurpose & SACCO Society Ltd uploaded First Bank teller slip (#FBN-884120) for Annual Account Review & Approval Fee.',
+    category: 'COOPAY',
+    platform: 'coophub',
+    createdAt: '2026-11-27T16:30:00Z',
+    isRead: false,
+    priorityTone: 'info',
+    targetScreenId: 'CP-08',
+    targetHref: '/coophub/coopay',
+    targetRecordRef: 'PAY-NG-LA-2026-0192',
+    dispatchedChannels: ['IN_APP', 'EMAIL'],
+  },
+  {
+    id: 'notif-04',
+    title: 'Maker-Checker Approval Required: New Branch Administrator',
+    message:
+      'A new Branch Administrator assignment for Lekki Agro & Mart Branch is awaiting Checker approval before activation.',
+    category: 'MAKER_CHECKER',
+    platform: 'coopatrix',
+    createdAt: '2026-11-27T14:10:00Z',
+    isRead: false,
+    priorityTone: 'warning',
+    targetScreenId: 'CS-06',
+    targetHref: '/coopatrix/setup',
+    targetRecordRef: 'BR-LEK-03',
+    dispatchedChannels: ['IN_APP', 'EMAIL'],
+  },
+  {
+    id: 'notif-05',
+    title: 'Governance Countdown Alert: Executive Trustee Tenure Ending in 14 Days',
+    message:
+      'Current executive committee tenure for Kano Savannah Livestock & AMCU Marketing Union expires on 12 Dec 2026. SMS and Email reminders sent to trustees and secretary.',
+    category: 'GOVERNANCE',
+    platform: 'coophub',
+    createdAt: '2026-11-27T09:00:00Z',
+    isRead: true,
+    priorityTone: 'warning',
+    targetScreenId: 'GV-01',
+    targetHref: '/coophub/governance',
+    targetRecordRef: 'COOP-NG-KN-00891',
+    dispatchedChannels: ['IN_APP', 'EMAIL', 'SMS'],
+  },
+  {
+    id: 'notif-06',
+    title: 'Institutional SACCO Loan Application Queued for Credit Committee',
+    message:
+      'Member Oluwaseun Bakare (#MB-HO-M-2026-00042) submitted an Ordinary Loan application with joint Employer Stop-Order Form.',
+    category: 'SACCO',
+    platform: 'coopatrix',
+    createdAt: '2026-11-26T11:20:00Z',
+    isRead: true,
+    priorityTone: 'success',
+    targetScreenId: 'SC-16',
+    targetHref: '/coopatrix/sacco',
+    targetRecordRef: 'LN-HO-2026-00318',
+    dispatchedChannels: ['IN_APP', 'WHATSAPP'],
+  },
+];
+
+export function buildHomeDashboardData(params: {
+  platform: 'coophub' | 'coopatrix';
+  currencySymbol: string;
+  countryName: string;
+  level1Label: string;
+  stateName?: string;
+  cooperativeName?: string;
+}): HomeDashboardSummary {
+  const {
+    platform,
+    currencySymbol,
+    countryName,
+    level1Label,
+    stateName,
+    cooperativeName,
+  } = params;
+
+  if (platform === 'coophub') {
+    return {
+      platform: 'coophub',
+      jurisdictionLabel: stateName
+        ? `${countryName} › ${stateName}`
+        : `${countryName} (National Rollup — 38 Registration Units)`,
+      lastUpdatedIso: new Date().toISOString(),
+      kpiTiles: [
+        {
+          id: 'kpi-coops',
+          label: 'Verified Cooperatives in Register',
+          value: formatCount(18420),
+          rawNumericValue: 18420,
+          changeLabel: '+1,240 enumerated & verified this quarter',
+          tone: 'success',
+          targetHref: '/coophub/enumeration',
+          screenRef: 'EN-02',
+        },
+        {
+          id: 'kpi-certs',
+          label: 'Unique Certificates in Circulation',
+          value: formatCount(16895),
+          rawNumericValue: 16895,
+          changeLabel: '12,410 re-issued • 4,485 newly issued',
+          tone: 'info',
+          targetHref: '/coophub/certification',
+          screenRef: 'CE-01',
+        },
+        {
+          id: 'kpi-grants-loans',
+          label: 'Active Disbursements (Grants & Loans)',
+          value: formatCurrency(4250000000, currencySymbol, 0),
+          rawNumericValue: 4250000000,
+          changeLabel: '94.2% repayment rate across 312 control numbers',
+          tone: 'success',
+          targetHref: '/coophub/coopay',
+          screenRef: 'CP-10',
+        },
+        {
+          id: 'kpi-compliance',
+          label: 'Pending Approvals & TAT Escalations',
+          value: formatCount(47),
+          rawNumericValue: 47,
+          changeLabel: '38 CoopReg applications • 9 escalated accounts',
+          tone: 'warning',
+          targetHref: '/coophub/account-submission',
+          screenRef: 'AS-04',
+        },
+      ],
+      cooperativeDistribution: [
+        { name: `Lagos ${level1Label}`, active: 4210, pending: 380, inactive: 190 },
+        { name: `Kano ${level1Label}`, active: 3890, pending: 410, inactive: 240 },
+        { name: 'FCT Abuja', active: 2640, pending: 195, inactive: 110 },
+        { name: `Oyo ${level1Label}`, active: 2310, pending: 170, inactive: 145 },
+        { name: `Rivers ${level1Label}`, active: 1980, pending: 150, inactive: 95 },
+        { name: 'Federal Multi-State', active: 890, pending: 65, inactive: 20 },
+      ],
+      disbursementTrends: [
+        { period: 'Jun', disbursedMillions: 420, repaidMillions: 310 },
+        { period: 'Jul', disbursedMillions: 580, repaidMillions: 445 },
+        { period: 'Aug', disbursedMillions: 640, repaidMillions: 520 },
+        { period: 'Sep', disbursedMillions: 790, repaidMillions: 675 },
+        { period: 'Oct', disbursedMillions: 910, repaidMillions: 810 },
+        { period: 'Nov', disbursedMillions: 1050, repaidMillions: 940 },
+      ],
+      shortcuts: [
+        {
+          id: 'sc-en',
+          screenId: 'EN-01..14',
+          title: 'Enumeration & Electronic Register',
+          description: 'Manage 4-channel intake, side-by-side OCR review, duplicate flags, and database freeze.',
+          href: '/coophub/enumeration',
+          badgeText: '14 Screens',
+          platform: 'coophub',
+        },
+        {
+          id: 'sc-ce',
+          screenId: 'CE-01..07',
+          title: 'Certification & Revalidation',
+          description: 'Issue unique serial & control-numbered certificates individually, in batches, or in bulk.',
+          href: '/coophub/certification',
+          badgeText: '7 Screens',
+          platform: 'coophub',
+        },
+        {
+          id: 'sc-rg',
+          screenId: 'RG-01..18',
+          title: 'Registration (CoopReg) & De-registration',
+          description: 'Route new applications through CAO to State Director, or run statutory OTP de-registration.',
+          href: '/coophub/registration',
+          badgeText: '18 Screens',
+          platform: 'coophub',
+        },
+        {
+          id: 'sc-cp',
+          screenId: 'CP-01..22',
+          title: 'CooPay Levies, Escrow & Disbursements',
+          description: 'Collect prescribed levies, manage cooperative wallets, disburse funds, and track repayments.',
+          href: '/coophub/coopay',
+          badgeText: '22 Screens',
+          platform: 'coophub',
+        },
+        {
+          id: 'sc-as',
+          screenId: 'AS-01..08',
+          title: 'Annual Account Submission',
+          description: 'Review audited annual accounts within TAT countdowns and grant AGM clearance.',
+          href: '/coophub/account-submission',
+          badgeText: '8 Screens',
+          platform: 'coophub',
+        },
+        {
+          id: 'sc-gv',
+          screenId: 'GV-01..07',
+          title: 'Governance & Weekly Ageing',
+          description: 'Broadcast Cooperative Act policies, track AGM & trustee tenure dates, and monitor infractions.',
+          href: '/coophub/governance',
+          badgeText: '7 Screens',
+          platform: 'coophub',
+        },
+      ],
+    };
+  }
+
+  return {
+    platform: 'coopatrix',
+    jurisdictionLabel: `${cooperativeName ?? 'Unity Staff Multipurpose & SACCO Society Ltd'} (All Branches)`,
+    lastUpdatedIso: new Date().toISOString(),
+    kpiTiles: [
+      {
+        id: 'kpi-members',
+        label: 'Active Registered Cooperators',
+        value: formatCount(1420),
+        rawNumericValue: 1420,
+        changeLabel: '96.4% AGM participation • 3 active branches',
+        tone: 'success',
+        targetHref: '/coopatrix/membership',
+        screenRef: 'MB-02',
+      },
+      {
+        id: 'kpi-savings',
+        label: 'Total Member Savings & Share Capital',
+        value: formatCurrency(485000000, currencySymbol, 0),
+        rawNumericValue: 485000000,
+        changeLabel: '100% passbook-to-GL reconciliation',
+        tone: 'success',
+        targetHref: '/coopatrix/sacco',
+        screenRef: 'SC-01',
+      },
+      {
+        id: 'kpi-loans',
+        label: 'Active SACCO & On-Lent Loans',
+        value: formatCurrency(312400000, currencySymbol, 0),
+        rawNumericValue: 312400000,
+        changeLabel: 'Covered by Credit Life Insurance pool',
+        tone: 'info',
+        targetHref: '/coopatrix/sacco',
+        screenRef: 'SC-16',
+      },
+      {
+        id: 'kpi-surplus',
+        label: 'Net Financial Year Surplus (IFRS GL)',
+        value: formatCurrency(78900000, currencySymbol, 0),
+        rawNumericValue: 78900000,
+        changeLabel: 'Day-1 Dividend allocation ready (GS-01)',
+        tone: 'success',
+        targetHref: '/coopatrix/finance',
+        screenRef: 'FM-01',
+      },
+    ],
+    cooperativeDistribution: [
+      { name: 'Head Office Branch', active: 840, pending: 28, inactive: 14 },
+      { name: 'Victoria Island Branch', active: 410, pending: 19, inactive: 8 },
+      { name: 'Lekki Agro & Mart Branch', active: 170, pending: 24, inactive: 3 },
+    ],
+    disbursementTrends: [
+      { period: 'Jun', disbursedMillions: 38, repaidMillions: 34 },
+      { period: 'Jul', disbursedMillions: 45, repaidMillions: 41 },
+      { period: 'Aug', disbursedMillions: 52, repaidMillions: 48 },
+      { period: 'Sep', disbursedMillions: 61, repaidMillions: 55 },
+      { period: 'Oct', disbursedMillions: 68, repaidMillions: 64 },
+      { period: 'Nov', disbursedMillions: 74, repaidMillions: 70 },
+    ],
+    shortcuts: [
+      {
+        id: 'sc-cs',
+        screenId: 'CS-01..10',
+        title: 'Cooperative Setup, Branches & Units',
+        description: 'Configure cooperative type, maker-checker branch admins, and countable/uncountable units.',
+        href: '/coopatrix/setup',
+        badgeText: '10 Screens',
+        platform: 'coopatrix',
+      },
+      {
+        id: 'sc-mb',
+        screenId: 'MB-01..14',
+        title: 'Membership, Digital Passbook & Exit',
+        description: 'Onboard members, generate sequential IDs, scan teller barcodes, and compute exit/nominee settlements.',
+        href: '/coopatrix/membership',
+        badgeText: '14 Screens',
+        platform: 'coopatrix',
+      },
+      {
+        id: 'sc-sacco',
+        screenId: 'SC-01..24',
+        title: 'SACCO Savings, Stop Orders & Loans',
+        description: 'Manage 1:1 savings-secured loans, employer payroll deductions, credit life insurance, and funeral claims.',
+        href: '/coopatrix/sacco',
+        badgeText: '24 Screens',
+        platform: 'coopatrix',
+      },
+      {
+        id: 'sc-fm',
+        screenId: 'FM-01..22',
+        title: 'Financial Management & IFRS GL',
+        description: '7-dimension Chart of Accounts, Fixed Assets, Procurement, Stores GRN, AP/AR matching, and Budgets.',
+        href: '/coopatrix/finance',
+        badgeText: '22 Screens',
+        platform: 'coopatrix',
+      },
+      {
+        id: 'sc-hr',
+        screenId: 'HR-01..24',
+        title: 'HR & Monthly Payroll Engine',
+        description: 'Unified 10-section employee dossier, 15 HR process workbenches, instant payslips, and statutory deductions.',
+        href: '/coopatrix/hr-payroll',
+        badgeText: '24 Screens',
+        platform: 'coopatrix',
+      },
+      {
+        id: 'sc-nf',
+        screenId: 'NF-01..35',
+        title: 'Non-Financial Sector Workflows',
+        description: 'Livestock (AMCU/MC & LPF), Produce, Crafts, Poultry, Dairy Plant, Supermarket POS, and Consultancy.',
+        href: '/coopatrix/sectors',
+        badgeText: '35 Screens',
+        platform: 'coopatrix',
+      },
+    ],
+  };
+}
