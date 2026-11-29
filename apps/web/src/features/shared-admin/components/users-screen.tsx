@@ -577,7 +577,7 @@ export function UsersScreen() {
                 <Button asChild size="sm">
                   <Link href={`/admin/users/${inspectedUser.id}/edit`}>
                     <UserCheck className="h-3.5 w-3.5" />
-                    <span>Edit User & Scope (SH-07)</span>
+                    <span>Edit User & Access Scope</span>
                   </Link>
                 </Button>
               </DialogFooter>

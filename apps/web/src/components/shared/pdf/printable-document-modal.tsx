@@ -200,7 +200,7 @@ export function PrintableDocumentModal({
                   className="h-5 w-36 bg-[repeating-linear-gradient(90deg,#0f172a,#0f172a_2px,transparent_2px,transparent_4px,#0f172a_4px,#0f172a_5px,transparent_5px,transparent_8px)]"
                 />
                 <p className="font-tabular text-[10px] text-muted-foreground">
-                  SCAN TO VERIFY (CE-07): {artifact.controlNumber}
+                  SCAN TO VERIFY: {artifact.controlNumber}
                 </p>
               </div>
             </div>

@@ -189,7 +189,7 @@ export function buildHomeDashboardData(params: {
           title: 'Enumeration & Electronic Register',
           description: 'Manage 4-channel intake, side-by-side OCR review, duplicate flags, and database freeze.',
           href: '/coophub/enumeration',
-          badgeText: '14 Screens',
+          badgeText: 'Core Register',
           platform: 'coophub',
         },
         {
@@ -198,7 +198,7 @@ export function buildHomeDashboardData(params: {
           title: 'Certification & Revalidation',
           description: 'Issue unique serial & control-numbered certificates individually, in batches, or in bulk.',
           href: '/coophub/certification',
-          badgeText: '7 Screens',
+          badgeText: 'Certificates',
           platform: 'coophub',
         },
         {
@@ -207,7 +207,7 @@ export function buildHomeDashboardData(params: {
           title: 'Registration (CoopReg) & De-registration',
           description: 'Route new applications through CAO to State Director, or run statutory OTP de-registration.',
           href: '/coophub/registration',
-          badgeText: '18 Screens',
+          badgeText: 'Registration',
           platform: 'coophub',
         },
         {
@@ -216,7 +216,7 @@ export function buildHomeDashboardData(params: {
           title: 'CooPay Levies, Escrow & Disbursements',
           description: 'Collect prescribed levies, manage cooperative wallets, disburse funds, and track repayments.',
           href: '/coophub/coopay',
-          badgeText: '22 Screens',
+          badgeText: 'Levies & Funds',
           platform: 'coophub',
         },
         {
@@ -225,7 +225,7 @@ export function buildHomeDashboardData(params: {
           title: 'Annual Account Submission',
           description: 'Review audited annual accounts within TAT countdowns and grant AGM clearance.',
           href: '/coophub/account-submission',
-          badgeText: '8 Screens',
+          badgeText: 'Annual Audits',
           platform: 'coophub',
         },
         {
@@ -234,7 +234,7 @@ export function buildHomeDashboardData(params: {
           title: 'Governance & Weekly Ageing',
           description: 'Broadcast Cooperative Act policies, track AGM & trustee tenure dates, and monitor infractions.',
           href: '/coophub/governance',
-          badgeText: '7 Screens',
+          badgeText: 'Compliance',
           platform: 'coophub',
         },
       ],
@@ -281,7 +281,7 @@ export function buildHomeDashboardData(params: {
         label: 'Net Financial Year Surplus (IFRS GL)',
         value: formatCurrency(78900000, currencySymbol, 0),
         rawNumericValue: 78900000,
-        changeLabel: 'Day-1 Dividend allocation ready (GS-01)',
+        changeLabel: 'Annual dividend distribution ready',
         tone: 'success',
         targetHref: '/coopatrix/finance',
         screenRef: 'FM-01',
@@ -307,7 +307,7 @@ export function buildHomeDashboardData(params: {
         title: 'Cooperative Setup, Branches & Units',
         description: 'Configure cooperative type, maker-checker branch admins, and countable/uncountable units.',
         href: '/coopatrix/setup',
-        badgeText: '10 Screens',
+        badgeText: 'Setup & Branches',
         platform: 'coopatrix',
       },
       {
@@ -316,7 +316,7 @@ export function buildHomeDashboardData(params: {
         title: 'Membership, Digital Passbook & Exit',
         description: 'Onboard members, generate sequential IDs, scan teller barcodes, and compute exit/nominee settlements.',
         href: '/coopatrix/membership',
-        badgeText: '14 Screens',
+        badgeText: 'Member Register',
         platform: 'coopatrix',
       },
       {
@@ -325,7 +325,7 @@ export function buildHomeDashboardData(params: {
         title: 'SACCO Savings, Stop Orders & Loans',
         description: 'Manage 1:1 savings-secured loans, employer payroll deductions, credit life insurance, and funeral claims.',
         href: '/coopatrix/sacco',
-        badgeText: '24 Screens',
+        badgeText: 'Savings & Loans',
         platform: 'coopatrix',
       },
       {
@@ -334,7 +334,7 @@ export function buildHomeDashboardData(params: {
         title: 'Financial Management & IFRS GL',
         description: '7-dimension Chart of Accounts, Fixed Assets, Procurement, Stores GRN, AP/AR matching, and Budgets.',
         href: '/coopatrix/finance',
-        badgeText: '22 Screens',
+        badgeText: 'General Ledger',
         platform: 'coopatrix',
       },
       {
@@ -343,7 +343,7 @@ export function buildHomeDashboardData(params: {
         title: 'HR & Monthly Payroll Engine',
         description: 'Unified 10-section employee dossier, 15 HR process workbenches, instant payslips, and statutory deductions.',
         href: '/coopatrix/hr-payroll',
-        badgeText: '24 Screens',
+        badgeText: 'Staff & Payroll',
         platform: 'coopatrix',
       },
       {
@@ -352,7 +352,7 @@ export function buildHomeDashboardData(params: {
         title: 'Non-Financial Sector Workflows',
         description: 'Livestock (AMCU/MC & LPF), Produce, Crafts, Poultry, Dairy Plant, Supermarket POS, and Consultancy.',
         href: '/coopatrix/sectors',
-        badgeText: '35 Screens',
+        badgeText: 'Sector Operations',
         platform: 'coopatrix',
       },
     ],

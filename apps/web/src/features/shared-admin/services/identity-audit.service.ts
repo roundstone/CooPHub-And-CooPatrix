@@ -32,7 +32,6 @@ export const identityAuditService = {
       const { data } = await apiClient.get<ManagedUserRecord[]>('/admin/users');
       return data;
     }
-    await new Promise((r) => setTimeout(r, 90));
     return [...mockUsersStore];
   },
 
@@ -44,7 +43,6 @@ export const identityAuditService = {
       const { data } = await apiClient.get<ManagedUserRecord>(`/admin/users/${id}`);
       return data;
     }
-    await new Promise((r) => setTimeout(r, 60));
     return mockUsersStore.find((u) => u.id === id);
   },
 
@@ -326,7 +324,6 @@ export const identityAuditService = {
       const { data } = await apiClient.get<RoleGroupDefinition[]>('/admin/roles');
       return data;
     }
-    await new Promise((r) => setTimeout(r, 70));
     return [...mockRolesStore];
   },
 
@@ -384,7 +381,6 @@ export const identityAuditService = {
       const { data } = await apiClient.get<AuditTrailEntry[]>('/admin/audit-trail');
       return data;
     }
-    await new Promise((r) => setTimeout(r, 80));
     return [...mockAuditStore];
   },
 };

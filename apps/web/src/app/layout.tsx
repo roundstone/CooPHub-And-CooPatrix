@@ -41,12 +41,18 @@ export default function RootLayout({
       lang="en"
       dir="ltr"
       data-platform="coophub"
+      data-theme="light"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} ${fraunces.variable}`}
       suppressHydrationWarning
     >
       <head>
-        {/* MANDATORY per modern-web-guidance (dark-mode) to prevent FOUC */}
+        {/* MANDATORY per modern-web-guidance (dark-mode & dark-mode-toggle) to prevent FOUC */}
         <meta name="color-scheme" content="light dark" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var s=localStorage.getItem("color-scheme")||"light";var m=document.querySelector('meta[name="color-scheme"]');if(m)m.content=s;document.documentElement.setAttribute("data-theme",s==="dark"?"dark":"light");document.documentElement.classList.toggle("dark",s==="dark");}catch(e){}`,
+          }}
+        />
       </head>
       <body className="min-h-dvh bg-background text-foreground antialiased selection:bg-primary/15 selection:text-primary">
         <AppProviders>{children}</AppProviders>

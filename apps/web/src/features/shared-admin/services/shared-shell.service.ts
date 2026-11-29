@@ -117,7 +117,6 @@ export const sharedShellService = {
       });
       return data;
     }
-    await new Promise((r) => setTimeout(r, 120));
     return buildHomeDashboardData(params);
   },
 
@@ -129,7 +128,6 @@ export const sharedShellService = {
       const { data } = await apiClient.get<NotificationItem[]>('/notifications');
       return data;
     }
-    await new Promise((r) => setTimeout(r, 80));
     return [...mockNotificationsStore];
   },
 

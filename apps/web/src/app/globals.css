@@ -76,23 +76,32 @@
 
   --radius: 0.625rem;
 
-  /* MANDATORY fallback for OS dark mode when no explicit light override is set */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Fallback for OS dark mode only when explicit light mode is not active */
   @media (prefers-color-scheme: dark) {
-    --background: oklch(0.14 0.012 165);
-    --foreground: oklch(0.96 0.008 255);
-    --card: oklch(0.185 0.015 165);
-    --card-foreground: oklch(0.96 0.008 255);
-    --card-subtle: oklch(0.22 0.016 165);
-    --popover: oklch(0.19 0.015 165);
-    --popover-foreground: oklch(0.96 0.008 255);
-    --primary: oklch(0.67 0.15 162);
-    --primary-foreground: oklch(0.14 0.03 162);
-    --secondary: oklch(0.24 0.018 165);
-    --secondary-foreground: oklch(0.92 0.01 165);
-    --muted: oklch(0.23 0.014 255);
-    --muted-foreground: oklch(0.69 0.018 255);
-    --border: oklch(0.265 0.018 165);
-    --input: oklch(0.32 0.02 255);
+    &:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
+      --background: oklch(0.14 0.012 165);
+      --foreground: oklch(0.96 0.008 255);
+      --card: oklch(0.185 0.015 165);
+      --card-foreground: oklch(0.96 0.008 255);
+      --card-subtle: oklch(0.22 0.016 165);
+      --popover: oklch(0.19 0.015 165);
+      --popover-foreground: oklch(0.96 0.008 255);
+      --primary: oklch(0.67 0.15 162);
+      --primary-foreground: oklch(0.14 0.03 162);
+      --secondary: oklch(0.24 0.018 165);
+      --secondary-foreground: oklch(0.92 0.01 165);
+      --muted: oklch(0.23 0.014 255);
+      --muted-foreground: oklch(0.69 0.018 255);
+      --border: oklch(0.265 0.018 165);
+      --input: oklch(0.32 0.02 255);
+    }
   }
 }
 

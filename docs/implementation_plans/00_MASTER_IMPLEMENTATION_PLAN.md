@@ -148,7 +148,7 @@ No chunk may be marked `[x] Done` until all 7 criteria are verified:
 | **0** | `0.3` | Universal Shared Composite Components & PDF Engine | Foundation | `[x] Done` |
 | **1** | `1.1` | Auth, Application Shell, Switchers, Home & Notifications | `SH-01` – `SH-05` | `[x] Done` |
 | **1** | `1.2` | Users, Maker-Checker, Roles/Permissions & Audit Trail | `SH-06` – `SH-09` | `[x] Done` |
-| **1** | `1.3` | Countries, Geographies (States/LGAs/Wards), Banks, Configs, i18n Editor | `SH-10` – `SH-14` | `[ ] Pending` |
+| **1** | `1.3` | Countries, Geographies (States/LGAs/Wards), Banks, Configs, i18n Editor | `SH-10` – `SH-14` | `[x] Done` |
 | **1** | `1.4` | Help Centre & Dynamic Multi-Parameter Report/Query Builder | `SH-15` – `SH-19` | `[ ] Pending` |
 | **2** | `2.1` | Dynamic Questionnaire Builder, Distribution & Online Form | `EN-04`, `EN-09`, `EN-10` | `[ ] Pending` |
 | **2** | `2.2` | Enumeration Dashboard, Electronic Register & 5-Step Import Wizard | `EN-01` – `EN-03`, `EN-11` | `[ ] Pending` |

@@ -4,7 +4,25 @@ import { create } from 'zustand';
 import i18n, { getLanguageMetadata } from '@/lib/i18n';
 import type { SupportedLanguageCode } from '@/types';
 
-export type ThemePreference = 'system' | 'light' | 'dark';
+export type ThemePreference = 'light' | 'dark' | 'system';
+
+function applyDomTheme(resolved: 'light' | 'dark') {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.classList.toggle('dark', resolved === 'dark');
+  root.setAttribute('data-theme', resolved);
+  const meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="color-scheme"]',
+  );
+  if (meta) {
+    meta.content = resolved;
+  }
+  try {
+    localStorage.setItem('color-scheme', resolved);
+  } catch {
+    // Ignore storage block errors
+  }
+}
 
 export interface UiState {
   sidebarCollapsed: boolean;
@@ -16,11 +34,12 @@ export interface UiState {
   toggleSidebar: () => void;
   setMobileSidebarOpen: (open: boolean) => void;
   setTheme: (theme: ThemePreference) => void;
+  toggleTheme: () => void;
   setLanguage: (lang: SupportedLanguageCode) => void;
   toggleTranslationInspector: () => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
+export const useUiStore = create<UiState>((set, get) => ({
   sidebarCollapsed: false,
   mobileSidebarOpen: false,
   theme: 'light',
@@ -34,18 +53,24 @@ export const useUiStore = create<UiState>((set) => ({
   setMobileSidebarOpen: (open) => set({ mobileSidebarOpen: open }),
 
   setTheme: (theme) => {
+    const resolved: 'light' | 'dark' =
+      theme === 'dark' ? 'dark' : 'light';
+    applyDomTheme(resolved);
+    set({ theme: resolved });
+  },
+
+  toggleTheme: () => {
+    // Always invert the currently rendered scheme on the very first click
+    let isCurrentlyDark = get().theme === 'dark';
     if (typeof document !== 'undefined') {
       const root = document.documentElement;
-      root.classList.remove('dark');
-      root.removeAttribute('data-theme');
-      if (theme === 'dark') {
-        root.classList.add('dark');
-        root.setAttribute('data-theme', 'dark');
-      } else if (theme === 'light') {
-        root.setAttribute('data-theme', 'light');
-      }
+      isCurrentlyDark =
+        root.classList.contains('dark') ||
+        root.getAttribute('data-theme') === 'dark';
     }
-    set({ theme });
+    const next: 'light' | 'dark' = isCurrentlyDark ? 'light' : 'dark';
+    applyDomTheme(next);
+    set({ theme: next });
   },
 
   setLanguage: (lang) => {

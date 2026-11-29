@@ -39,7 +39,7 @@ interface PermissionGroupCatalog {
 const PERMISSION_CATALOG: PermissionGroupCatalog[] = [
   {
     groupTitle: 'Shared Administration, Countries, Geographies & Audit',
-    platformTag: 'SH-06..18',
+    platformTag: 'Shared Platform',
     items: [
       {
         key: 'admin.users.manage',
@@ -95,7 +95,7 @@ const PERMISSION_CATALOG: PermissionGroupCatalog[] = [
   },
   {
     groupTitle: 'CooPHuB: Enumeration, Certification & Registration (CoopReg)',
-    platformTag: 'EN / CE / RG',
+    platformTag: 'CooPHuB Regulatory',
     items: [
       {
         key: 'enumeration.view',
@@ -146,7 +146,7 @@ const PERMISSION_CATALOG: PermissionGroupCatalog[] = [
   },
   {
     groupTitle: 'CooPHuB: CooPay, Annual Accounts & Governance',
-    platformTag: 'CP / AS / GV',
+    platformTag: 'CooPHuB Funding & Compliance',
     items: [
       {
         key: 'coopay.levies.configure',
@@ -182,7 +182,7 @@ const PERMISSION_CATALOG: PermissionGroupCatalog[] = [
   },
   {
     groupTitle: 'Coopatrix ERP: Setup, Membership, SACCO, Finance, HR & Sectors',
-    platformTag: 'CS / MB / SC / FM / HR / NF',
+    platformTag: 'Coopatrix ERP',
     items: [
       {
         key: 'coopatrix.setup.manage',
@@ -274,7 +274,7 @@ export function RolesGroupsScreen() {
       permissions: draftPermissions,
     });
     toast.success(`Saved privilege matrix for ${selectedRole.label}`, {
-      description: `${draftPermissions.length} active capabilities granted and logged to Audit Trail (SH-09).`,
+      description: `${draftPermissions.length} active capabilities granted and logged to the Audit Trail.`,
     });
   };
 
@@ -428,14 +428,9 @@ export function RolesGroupsScreen() {
                           className="flex items-center justify-between gap-4 px-4 py-3"
                         >
                           <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-foreground">
-                                {perm.label}
-                              </span>
-                              <code className="rounded bg-muted px-1.5 py-0.5 font-tabular text-[10px] text-muted-foreground">
-                                {perm.key}
-                              </code>
-                            </div>
+                            <span className="text-xs font-semibold text-foreground">
+                              {perm.label}
+                            </span>
                             <p className="text-xs text-muted-foreground">
                               {perm.description}
                             </p>

@@ -254,7 +254,7 @@ export function AuditTrailScreen() {
               <DialogHeader>
                 <div className="flex items-center justify-between pe-6">
                   <span className="font-tabular text-xs font-semibold text-primary">
-                    {selectedEntry.id} · Screen {selectedEntry.screenId}
+                    {selectedEntry.id}
                   </span>
                   <StatusBadge
                     label={selectedEntry.module.replace('_', ' ')}

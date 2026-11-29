@@ -25,10 +25,35 @@ const ADMIN_NAV_LINKS = [
     label: 'Immutable Audit Trail',
     exact: false,
   },
+  {
+    href: '/admin/countries',
+    label: 'Countries & Units',
+    exact: false,
+  },
+  {
+    href: '/admin/geographies',
+    label: 'Regions, LGAs & Wards',
+    exact: false,
+  },
+  {
+    href: '/admin/banks',
+    label: 'Banks Directory',
+    exact: false,
+  },
+  {
+    href: '/admin/configurable-values',
+    label: 'Configurable Thresholds',
+    exact: false,
+  },
+  {
+    href: '/admin/languages',
+    label: 'Languages & Translations',
+    exact: false,
+  },
 ];
 
 /**
- * Semantic Administration Section Navigation
+ * Semantic Administration Section Navigation (SH-06..SH-14)
  * Uses `<nav>` + `<Link aria-current="page">` with a pseudo-element border underline
  * (never `role="tablist"` for page navigation, per modern-web-guidance `tabs`).
  */

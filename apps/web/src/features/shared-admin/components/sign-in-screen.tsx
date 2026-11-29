@@ -194,7 +194,7 @@ export function SignInScreen() {
                   href="/reset-password"
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  Forgot password? (SH-02)
+                  Forgot password?
                 </Link>
               </div>
               <div className="relative">
@@ -271,7 +271,7 @@ export function SignInScreen() {
                   href="/coopreg/signup"
                   className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                 >
-                  <span>Applicant Sign-Up (RG-01)</span>
+                  <span>Applicant Sign-Up</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
@@ -284,7 +284,7 @@ export function SignInScreen() {
                   href="/verify-certificate/CERT-NG-LA-2026-00142"
                   className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                 >
-                  <span>Public Certificate Verification (CE-07)</span>
+                  <span>Public Certificate Verification</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>

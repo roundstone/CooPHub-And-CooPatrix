@@ -124,3 +124,19 @@ export function generateSequentialIdentifier(params: {
   }
   return `${prefix}-${countryCode}-${cleanUnit}-${year}-${paddedSeq}`;
 }
+
+/**
+ * Pluralizes a dynamic country address hierarchy label cleanly
+ * (e.g., "County" -> "Counties", "Sub-County" -> "Sub-Counties", "State" -> "States", "LGA" -> "LGAs").
+ */
+export function pluralizeAddressLabel(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return '';
+  if (/[^aeiou]y$/i.test(trimmed)) {
+    return `${trimmed.slice(0, -1)}ies`;
+  }
+  if (/(s|x|z|ch|sh)$/i.test(trimmed)) {
+    return `${trimmed}es`;
+  }
+  return `${trimmed}s`;
+}

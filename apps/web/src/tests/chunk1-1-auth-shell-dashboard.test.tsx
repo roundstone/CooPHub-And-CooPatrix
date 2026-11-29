@@ -67,9 +67,9 @@ describe('Chunk 1.1 — SH-01 Sign In & SH-02 Password Reset', () => {
     fireEvent.click(showBtn);
     expect(pwInput).toHaveAttribute('type', 'text');
 
-    // CooPHuB applicant sign-up link (RG-01) and password reset link (SH-02)
-    expect(screen.getByText(/Applicant Sign-Up \(RG-01\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Forgot password\? \(SH-02\)/i)).toBeInTheDocument();
+    // CooPHuB applicant sign-up link and password reset link
+    expect(screen.getByText(/Applicant Sign-Up/i)).toBeInTheDocument();
+    expect(screen.getByText(/Forgot password\?/i)).toBeInTheDocument();
   });
 
   it('SH-01: validates empty identifier and password with inline error flags', async () => {

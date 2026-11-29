@@ -208,7 +208,7 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     screenRange: 'SH-06..14',
     translationKey: 'nav.admin',
     fallbackLabel: 'Administration & Setup',
-    href: '/admin',
+    href: '/admin/users',
     platform: 'both',
     modulePrefix: 'SH',
     requiredPermissions: [

@@ -182,7 +182,7 @@ export const INITIAL_MANAGED_USERS: ManagedUserRecord[] = [
       {
         id: 'utl-6',
         status: 'ACTIVE',
-        statusLabel: 'Provisioned Cooperative Administrator (CS-02)',
+        statusLabel: 'Provisioned Cooperative Administrator',
         tone: 'success',
         actorName: 'Dr. Opeoluwa Adeyemi',
         actorRole: 'Super Administrator',
@@ -215,19 +215,19 @@ export const INITIAL_MANAGED_USERS: ManagedUserRecord[] = [
       makerName: 'Engr. Babatunde Dosunmu',
       submittedAt: '2026-11-27T14:10:00Z',
       decisionNotes:
-        'Nominated as Branch Administrator for the newly created Lekki Agro & Mart Branch. Requires Checker sign-off per Section 6.2.',
+        'Nominated as Branch Administrator for the newly created Lekki Agro & Mart Branch. Requires second-administrator verification.',
     },
     approvalTimeline: [
       {
         id: 'utl-7',
         status: 'PENDING_APPROVAL',
-        statusLabel: 'Submitted for Maker-Checker Branch Admin Approval (CS-06)',
+        statusLabel: 'Submitted for Branch Administrator Approval',
         tone: 'warning',
         actorName: 'Engr. Babatunde Dosunmu',
         actorRole: 'Cooperative Administrator (Maker)',
         timestamp: '2026-11-27T14:10:00Z',
         comment:
-          'Awaiting second administrator or Super Admin Checker verification before login access is activated.',
+          'Awaiting second administrator or Super Admin verification before login access is activated.',
       },
     ],
   },
@@ -326,15 +326,15 @@ export const INITIAL_ROLE_GROUPS: RoleGroupDefinition[] = Object.values(
             : 'Cooperative & Branch Level',
   description:
     persona.role === 'SUPER_ADMIN'
-      ? 'Full continental oversight, country setup (SH-10), questionnaire field builder (EN-10), and branch activation (CS-06).'
+      ? 'Full continental oversight, country setup, dynamic questionnaire field builder, and branch activation.'
       : persona.role === 'STATE_DIRECTOR'
-        ? 'State register custody, certificate issuance (CE-04/05), final CoopReg approval (RG-09), and OTP de-registration (RG-16).'
+        ? 'State register custody, certificate issuance, final cooperative registration approval, and one-time passcode de-registration.'
         : persona.role === 'LOCAL_CAO'
-          ? 'First-tier review of CoopReg applications (RG-09), levy evidence verification (CP-08), and annual account intake.'
+          ? 'First-tier review of registration applications, levy payment evidence verification, and annual account intake.'
           : persona.role === 'COOPERATIVE_ADMIN'
-            ? 'Configures cooperative type (CS-03), profiles branches, creates branch admins, submits annual accounts, and manages ERP.'
+            ? 'Configures cooperative type, profiles branches, creates branch administrators, submits annual accounts, and manages operations.'
             : persona.role === 'BRANCH_ADMIN'
-              ? 'Operates a secondary union member cooperative or sub-branch after passing Maker-Checker approval (CS-06).'
+              ? 'Operates a secondary union member cooperative or sub-branch after passing dual-control administrator approval.'
               : `Authorized operational role for ${persona.roleLabel} workflows.`,
   activeUserCount: (idx % 5) + 2,
   isSystemProtected: persona.role === 'SUPER_ADMIN',
@@ -372,7 +372,7 @@ export const INITIAL_AUDIT_TRAIL: AuditTrailEntry[] = [
       {
         field: '2nd Verified Database Promotion',
         previousValue: 'Pending',
-        newValue: 'Inserted into Active Register (EN-02)',
+        newValue: 'Inserted into Active Verified Register',
       },
     ],
   },
@@ -394,7 +394,7 @@ export const INITIAL_AUDIT_TRAIL: AuditTrailEntry[] = [
     severityTone: 'danger',
     changesDiff: [
       {
-        field: 'Certificate Status (CE-03)',
+        field: 'Certificate Status',
         previousValue: 'ACTIVE_IN_CIRCULATION',
         newValue: 'NULLIFIED_DEREGISTERED',
       },
@@ -430,7 +430,7 @@ export const INITIAL_AUDIT_TRAIL: AuditTrailEntry[] = [
       {
         field: 'Treatment Method',
         previousValue: 'Standard (Institutional Collective Debt)',
-        newValue: 'Standard (Synced with Coopatrix IN-01)',
+        newValue: 'Standard (Synced with Coopatrix Funding Ledger)',
       },
     ],
   },
@@ -441,7 +441,7 @@ export const INITIAL_AUDIT_TRAIL: AuditTrailEntry[] = [
     actorName: 'Engr. Babatunde Dosunmu',
     actorRole: 'Cooperative Administrator & Trustee',
     actorEmail: 'admin@unitycoop.ng',
-    actionSummary: 'Submitted New Branch Administrator for Maker-Checker Approval',
+    actionSummary: 'Submitted New Branch Administrator for Dual-Control Approval',
     module: 'USERS_RBAC',
     screenId: 'SH-07',
     platform: 'coopatrix',
@@ -488,7 +488,7 @@ export const INITIAL_AUDIT_TRAIL: AuditTrailEntry[] = [
       {
         field: 'Upfront Credit Life Insurance Pool Deduction',
         previousValue: '₦ 0.00',
-        newValue: '₦ 22,500.00 Credited to Insurance Account (SC-20)',
+        newValue: '₦ 22,500.00 Credited to Credit Life Insurance Account',
       },
     ],
   },

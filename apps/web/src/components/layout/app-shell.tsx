@@ -132,11 +132,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleSidebar,
     setMobileSidebarOpen,
     setTheme,
+    toggleTheme,
     setLanguage,
   } = useUiStore();
   const { isOnline, pendingQueueCount, setOnlineStatus, triggerManualSync } =
     useOfflineSyncStore();
   const { hasAnyPermission, isCoopatrixModuleEnabled } = usePermissions();
+
+  // Ensure Light mode is the default and synchronize Zustand state with DOM on mount
+  React.useEffect(() => {
+    try {
+      const stored = localStorage.getItem('color-scheme');
+      const initialTheme: 'light' | 'dark' =
+        stored === 'dark' ? 'dark' : 'light';
+      setTheme(initialTheme);
+    } catch {
+      setTheme('light');
+    }
+  }, [setTheme]);
 
   const { data: notifications = [] } = useNotifications();
   const markReadMutation = useMarkNotificationRead();
@@ -206,9 +219,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ) => {
     if (!items.length) return null;
     return (
-      <div className="space-y-1">
+      <div className="space-y-0.5">
         {!sidebarCollapsed && (
-          <div className="px-3.5 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-[var(--sidebar-muted)]/75">
+          <div className="px-3.5 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.09em] text-[var(--sidebar-muted)]/75">
             {groupLabel}
           </div>
         )}
@@ -225,7 +238,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={onItemClick}
                   aria-current={isActive ? 'page' : undefined}
                   title={t(item.translationKey, item.fallbackLabel)}
-                  className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] transition-all ${
+                  className={`group relative flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13px] transition-all ${
                     isActive
                       ? 'bg-[var(--sidebar-accent)] text-white font-semibold shadow-2xs before:absolute before:inset-y-1.5 before:start-0 before:w-1 before:rounded-e-full before:bg-[var(--accent-gold)]'
                       : 'text-[var(--sidebar-fg)]/75 font-medium hover:bg-white/[0.06] hover:text-white'
@@ -259,14 +272,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       data-screen-id="SH-03"
       className="flex min-h-dvh bg-background text-foreground"
     >
-      {/* Desktop Obsidian Vault Sidebar */}
+      {/* Desktop Obsidian Vault Sidebar — Fixed in viewport & Non-Scrollable */}
       <aside
         aria-label="Application Sidebar"
-        className={`hidden lg:flex lg:flex-col lg:justify-between border-e border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] text-[var(--sidebar-fg)] transition-all duration-200 ${
+        className={`hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:shrink-0 lg:flex-col lg:justify-between lg:overflow-hidden border-e border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] text-[var(--sidebar-fg)] transition-all duration-200 ${
           sidebarCollapsed ? 'lg:w-16' : 'lg:w-64'
         }`}
       >
-        <div className="space-y-4 py-4">
+        <div className="space-y-3 py-3.5">
           {/* Brand Emblem & Collapse Button */}
           <div className="flex items-center justify-between px-4">
             <Link href="/dashboard" className="flex items-center gap-2.5">
@@ -332,7 +345,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           {/* Primary Navigation Tree */}
-          <nav aria-label="Primary" className="space-y-4">
+          <nav aria-label="Primary" className="space-y-2.5">
             {renderNavGroup(
               activePlatform === 'coophub'
                 ? 'Regulatory & Funding'
@@ -343,33 +356,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Sidebar Footer: Authenticated Operator Card */}
-        <div className="border-t border-[var(--sidebar-border)] p-3">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-            {!sidebarCollapsed && (
-              <button
-                type="button"
-                onClick={() => setAccountModalOpen(true)}
-                className="truncate text-start cursor-pointer"
-              >
+        {/* Sidebar Footer: Authenticated Operator Card + Dedicated Logout Menu */}
+        <div className="space-y-1.5 border-t border-[var(--sidebar-border)] p-2.5">
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={() => setAccountModalOpen(true)}
+              className="flex w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-start transition-colors hover:bg-white/[0.08] cursor-pointer"
+            >
+              <div className="truncate">
                 <p className="truncate text-xs font-semibold text-white">
                   {user.fullName}
                 </p>
                 <p className="truncate text-[11px] text-[var(--sidebar-muted)]">
                   {user.roleLabel}
                 </p>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className="rounded-md p-1.5 text-[var(--sidebar-muted)] hover:bg-white/10 hover:text-white cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
+              </div>
             </button>
-          </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title="Logout"
+            aria-label="Logout"
+            className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-rose-300/90 transition-colors hover:bg-rose-500/15 hover:text-rose-200 cursor-pointer ${
+              sidebarCollapsed ? 'justify-center' : ''
+            }`}
+          >
+            <LogOut className="h-4 w-4 shrink-0 text-rose-400 group-hover:text-rose-200" />
+            {!sidebarCollapsed && (
+              <span className="truncate">{t('nav.logout', 'Logout')}</span>
+            )}
+          </button>
         </div>
       </aside>
 
@@ -384,8 +403,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-black/60 backdrop-blur-2xs"
             onClick={() => setMobileSidebarOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 flex-col justify-between bg-[var(--sidebar-bg)] text-[var(--sidebar-fg)] p-4">
-            <div className="space-y-4">
+          <aside className="relative z-10 flex h-dvh w-72 flex-col justify-between overflow-hidden bg-[var(--sidebar-bg)] text-[var(--sidebar-fg)] p-4">
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-white">
                   {t('app.brand')} ·{' '}
@@ -400,7 +419,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav aria-label="Mobile Primary" className="space-y-4">
+              <nav aria-label="Mobile Primary" className="space-y-2.5">
                 {renderNavGroup(
                   activePlatform === 'coophub'
                     ? 'Regulatory & Funding'
@@ -412,6 +431,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   setMobileSidebarOpen(false),
                 )}
               </nav>
+            </div>
+
+            <div className="border-t border-[var(--sidebar-border)] pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileSidebarOpen(false);
+                  handleSignOut();
+                }}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium text-rose-300 hover:bg-rose-500/15 hover:text-rose-200"
+              >
+                <LogOut className="h-4 w-4 shrink-0 text-rose-400" />
+                <span>{t('nav.logout', 'Logout')}</span>
+              </button>
             </div>
           </aside>
         </div>
@@ -529,14 +562,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </Button>
 
-            {/* Theme Toggle */}
+            {/* Theme Toggle (Single-Click Light / Dark Switcher) */}
             <Button
               type="button"
               variant="outline"
               size="icon"
               className="h-8 w-8"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              aria-label="Toggle color theme"
+              onClick={toggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Switch to light theme'
+                  : 'Switch to dark theme'
+              }
             >
               {theme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5 text-amber-400" />
@@ -617,7 +654,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <>
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-foreground">
-                    Cooperative Functional Type (CS-03)
+                    Cooperative Functional Type
                   </span>
                   <Select
                     value={activeCooperativeType}
@@ -640,7 +677,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                 <div className="space-y-1.5">
                   <span className="text-xs font-medium text-foreground">
-                    Active Cooperative Branch (CS-05)
+                    Active Cooperative Branch
                   </span>
                   <Select value={activeBranchId} onValueChange={setActiveBranch}>
                     <SelectTrigger aria-label="Active Cooperative Branch">
@@ -704,8 +741,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {MODULE_ICONS[item.id]}
                       {t(item.translationKey, item.fallbackLabel)}
                     </span>
-                    <span className="font-tabular text-[11px] text-muted-foreground">
-                      {item.screenRange}
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      {item.platform === 'coophub'
+                        ? 'CooPHuB'
+                        : item.platform === 'coopatrix'
+                          ? 'Coopatrix'
+                          : 'Shared'}
                     </span>
                   </button>
                 ))}

@@ -39,6 +39,7 @@ import {
   SEED_COOPERATIVE_BRANCHES,
   SEED_COUNTRIES,
   SEED_STATES_OR_REGIONS,
+  useContextScopeStore,
 } from '@/stores/use-context-scope-store';
 import {
   useManagedUserDetail,
@@ -52,6 +53,11 @@ import { AdminSectionNav } from './admin-section-nav';
 
 export function UserFormScreen({ userId }: { userId?: string }) {
   const router = useRouter();
+  const globalCountry = useContextScopeStore((s) => s.activeCountry);
+  const globalStateId = useContextScopeStore((s) => s.activeStateId);
+  const globalLgaId = useContextScopeStore((s) => s.activeLgaId);
+  const globalBranchId = useContextScopeStore((s) => s.activeBranchId);
+
   const { data: existingUser, isLoading } = useManagedUserDetail(userId);
   const saveUserMutation = useSaveUserMutation();
 
@@ -65,14 +71,26 @@ export function UserFormScreen({ userId }: { userId?: string }) {
       staffOrOfficialCode: 'LASG-OFF-2026',
       role: 'LOCAL_CAO',
       platform: 'coophub',
-      countryId: 'NG',
-      stateId: 'NG-LA',
-      lgaId: 'NG-LA-IKEJA',
+      countryId: globalCountry.id,
+      stateId: globalStateId ?? 'NG-LA',
+      lgaId: globalLgaId ?? 'NG-LA-IKEJA',
       cooperativeId: 'COOP-NG-LA-0001',
-      branchId: 'BR-HO-01',
+      branchId: globalBranchId ?? 'BR-HO-01',
       makerNotes: '',
     },
   });
+
+  const formSetValue = form.setValue;
+
+  // Automatically sync with the global Top Bar Country & State when creating a new user
+  React.useEffect(() => {
+    if (existingUser) return;
+    formSetValue('countryId', globalCountry.id);
+    const firstSt =
+      SEED_STATES_OR_REGIONS.find((s) => s.id === globalStateId) ??
+      SEED_STATES_OR_REGIONS.find((s) => s.countryId === globalCountry.id);
+    formSetValue('stateId', firstSt?.id);
+  }, [globalCountry.id, globalStateId, existingUser, formSetValue]);
 
   React.useEffect(() => {
     if (existingUser) {
@@ -110,10 +128,10 @@ export function UserFormScreen({ userId }: { userId?: string }) {
 
     if (saved.status === 'PENDING_APPROVAL') {
       toast.warning(
-        `Submitted ${saved.fullName} for Maker-Checker Approval`,
+        `Submitted ${saved.fullName} for Approval`,
         {
           description:
-            'New Branch Administrators require Checker verification in SH-06 / CS-06 before becoming active.',
+            'New Branch Administrators require verification by a second administrator before becoming active.',
         },
       );
     } else {
@@ -394,32 +412,17 @@ export function UserFormScreen({ userId }: { userId?: string }) {
                 </Select>
               </div>
 
-              {/* Country Selector */}
+              {/* Active Country from Global Top Bar */}
               <div className="space-y-1.5">
-                <Label htmlFor="user-country" required>
-                  Country Jurisdiction
-                </Label>
-                <Select
-                  value={selectedCountryId}
-                  onValueChange={(v) => {
-                    form.setValue('countryId', v);
-                    const firstSt = SEED_STATES_OR_REGIONS.find(
-                      (s) => s.countryId === v,
-                    );
-                    form.setValue('stateId', firstSt?.id);
-                  }}
-                >
-                  <SelectTrigger id="user-country" className="h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SEED_COUNTRIES.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name} ({c.currencySymbol})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label>Active Country Jurisdiction (From Global Top Bar)</Label>
+                <div className="flex h-10 items-center justify-between rounded-lg border border-border bg-muted/40 px-3 text-xs font-semibold text-foreground">
+                  <span>
+                    {activeCountry.name} ({activeCountry.currencySymbol})
+                  </span>
+                  <span className="font-mono text-[11px] text-primary">
+                    {activeCountry.isoCode}
+                  </span>
+                </div>
               </div>
 
               {/* State / Region Unit Selector */}

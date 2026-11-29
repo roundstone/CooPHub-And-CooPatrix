@@ -89,7 +89,7 @@ export function DuplicateWarningBanner({
       <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Side-by-Side Duplicate Comparison (EN-08)</DialogTitle>
+            <DialogTitle>Side-by-Side Duplicate Comparison</DialogTitle>
             <DialogDescription>
               Review matching parameters before proceeding to prevent multiple registrations or duplicate certificate numbers.
             </DialogDescription>

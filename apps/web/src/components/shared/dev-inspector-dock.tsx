@@ -13,6 +13,13 @@ import {
   SEED_COUNTRIES,
   useContextScopeStore,
 } from '@/stores/use-context-scope-store';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { COOPERATIVE_TYPE_CATALOG } from '@/lib/permissions/use-permissions';
 import type { CooperativeTypeCode, UserRoleCode } from '@/types';
 
@@ -108,20 +115,26 @@ export function DevInspectorDock() {
               <Shield className="h-3 w-3 text-amber-400" />
               Active Role Persona (17 Roles)
             </label>
-            <select
-              id="inspector-role-select"
+            <Select
               value={user.role}
-              onChange={(e) =>
-                switchRolePersona(e.target.value as UserRoleCode)
+              onValueChange={(value) =>
+                switchRolePersona(value as UserRoleCode)
               }
-              className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
-              {Object.values(DEMO_ROLE_PERSONAS).map((p) => (
-                <option key={p.role} value={p.role}>
-                  {p.roleLabel}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="inspector-role-select"
+                className="h-8 border-white/15 bg-slate-900 text-xs text-white"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(DEMO_ROLE_PERSONAS).map((p) => (
+                  <SelectItem key={p.role} value={p.role} className="text-xs">
+                    {p.roleLabel}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Country Context */}
@@ -130,20 +143,26 @@ export function DevInspectorDock() {
               htmlFor="inspector-country-select"
               className="text-[10px] font-semibold uppercase tracking-wider text-slate-400"
             >
-              Country Jurisdiction (SH-10)
+              Country Jurisdiction
             </label>
-            <select
-              id="inspector-country-select"
+            <Select
               value={activeCountry.id}
-              onChange={(e) => setActiveCountry(e.target.value)}
-              className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              onValueChange={(value) => setActiveCountry(value)}
             >
-              {SEED_COUNTRIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.currencySymbol})
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="inspector-country-select"
+                className="h-8 border-white/15 bg-slate-900 text-xs text-white"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SEED_COUNTRIES.map((c) => (
+                  <SelectItem key={c.id} value={c.id} className="text-xs">
+                    {c.name} ({c.currencySymbol})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Cooperative Type Matrix */}
@@ -153,22 +172,28 @@ export function DevInspectorDock() {
               className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400"
             >
               <Layers className="h-3 w-3 text-teal-400" />
-              Coopatrix Cooperative Type (CS-03)
+              Coopatrix Cooperative Type
             </label>
-            <select
-              id="inspector-cooptype-select"
+            <Select
               value={activeCooperativeType}
-              onChange={(e) =>
-                setActiveCooperativeType(e.target.value as CooperativeTypeCode)
+              onValueChange={(value) =>
+                setActiveCooperativeType(value as CooperativeTypeCode)
               }
-              className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
             >
-              {COOPERATIVE_TYPE_CATALOG.map((ct) => (
-                <option key={ct.code} value={ct.code}>
-                  {ct.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="inspector-cooptype-select"
+                className="h-8 border-white/15 bg-slate-900 text-xs text-white"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {COOPERATIVE_TYPE_CATALOG.map((ct) => (
+                  <SelectItem key={ct.code} value={ct.code} className="text-xs">
+                    {ct.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       )}

@@ -123,7 +123,7 @@ export function PasswordResetScreen() {
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Sign In (SH-01)</span>
+          <span>Back to Sign In</span>
         </Link>
       </header>
 
@@ -373,14 +373,14 @@ export function PasswordResetScreen() {
                 Your new password is active. You may now sign in to your workspace.
               </p>
               <Button asChild size="lg" className="w-full">
-                <Link href="/login">Return to Sign In (SH-01)</Link>
+                <Link href="/login">Return to Sign In</Link>
               </Button>
             </div>
           )}
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
-          Administrators can also assist users with password resets from Users Management (SH-06).
+          Administrators can also assist users with password resets from Users Management.
         </p>
       </main>
 
