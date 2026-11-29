@@ -45,11 +45,6 @@ const ADMIN_NAV_LINKS = [
     label: 'Configurable Thresholds',
     exact: false,
   },
-  {
-    href: '/admin/languages',
-    label: 'Languages & Translations',
-    exact: false,
-  },
 ];
 
 /**

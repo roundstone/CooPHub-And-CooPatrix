@@ -1,4 +1,5 @@
 import { isMockApiMode } from '@/lib/api/client';
+import { registerLiveTranslationOverride } from '@/lib/i18n/auto-page-translator';
 import type { SupportedLanguageCode } from '@/types';
 import type {
   AreaOfficeAssignmentValues,
@@ -318,6 +319,14 @@ export const referenceConfigService = {
           }
         : entry,
     );
-    return translationEntriesState.find((e) => e.id === params.entryId);
+    const updated = translationEntriesState.find((e) => e.id === params.entryId);
+    if (updated) {
+      registerLiveTranslationOverride(
+        updated.englishSource,
+        params.locale,
+        params.localizedText,
+      );
+    }
+    return updated;
   },
 };

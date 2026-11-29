@@ -24,4 +24,3 @@ export * from './components/countries-screen';
 export * from './components/geographies-screen';
 export * from './components/banks-screen';
 export * from './components/configurable-values-screen';
-export * from './components/languages-translations-screen';

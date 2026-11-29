@@ -7,11 +7,12 @@ import {
   ConfigurableValuesScreen,
   CountriesScreen,
   GeographiesScreen,
-  LanguagesTranslationsScreen,
 } from '@/features/shared-admin';
 import { buildZeroInitializedConfigurableProfile } from '@/features/shared-admin/mocks/reference-config.mock';
+import { translateTextAutomatically } from '@/lib/i18n/auto-page-translator';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import { useUiStore } from '@/stores/use-ui-store';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/countries',
@@ -145,20 +146,18 @@ describe('Chunk 1.3 — Reference Data, Configurable Thresholds & 7-Language Stu
     });
   });
 
-  it('SH-14: LanguagesTranslationsScreen displays all 7 core languages (including Arabic RTL) and the In-App Translation Editor', async () => {
-    renderWithQuery(<LanguagesTranslationsScreen />);
+  it('Automatic 7-Language & RTL Translation Engine translates UI phrases and flips direction for Arabic', () => {
+    expect(
+      translateTextAutomatically('Approved Financial Institutions & Banks Directory', 'fr'),
+    ).toContain('Répertoire des Institutions Financières');
 
     expect(
-      await screen.findByText('Languages & In-App Translation Studio'),
-    ).toBeInTheDocument();
+      translateTextAutomatically('Countries, Currencies & Measurement Systems', 'sw'),
+    ).toContain('Nchi, Sarafu');
 
-    expect(screen.getByText('العربية')).toBeInTheDocument();
-    expect(screen.getByText('Kiswahili')).toBeInTheDocument();
-    expect(screen.getByText('Yorùbá')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', {
-        name: /Approve & Publish Translation/i,
-      }),
-    ).toBeInTheDocument();
+    useUiStore.getState().setLanguage('ar');
+    expect(useUiStore.getState().direction).toBe('rtl');
+    useUiStore.getState().setLanguage('en');
+    expect(useUiStore.getState().direction).toBe('ltr');
   });
 });
