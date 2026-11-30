@@ -711,21 +711,11 @@ export function RegistrationQueueScreen() {
                       )}
 
                       {canReviewDirector &&
-                        (selectedCoop.registrationStage ===
-                          'Area Officer Endorsed — Pending State Director Approval' ||
-                          selectedCoop.registrationStage ===
-                            'Submitted — Pending Area Officer Review' ||
-                          selectedCoop.registrationStage ===
-                            'Queried for Additional Documents') && (
+                        selectedCoop.registrationStage ===
+                          'Area Officer Endorsed — Pending State Director Approval' && (
                         <Button
                           type="button"
                           size="sm"
-                          variant={
-                            selectedCoop.registrationStage ===
-                            'Area Officer Endorsed — Pending State Director Approval'
-                              ? 'default'
-                              : 'outline'
-                          }
                           onClick={() =>
                             handleStateDirectorApprove(selectedCoop)
                           }
@@ -735,6 +725,15 @@ export function RegistrationQueueScreen() {
                           Step 2: Grant State Director Final Approval & Issue QR
                           Certificate
                         </Button>
+                      )}
+
+                      {canReviewDirector &&
+                        !canReviewCao &&
+                        selectedCoop.registrationStage ===
+                          'Submitted — Pending Area Officer Review' && (
+                        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+                          Awaiting Tier 1 LGA Area Officer endorsement before State Director final approval can be granted.
+                        </p>
                       )}
 
                       {(canReviewCao || canReviewDirector) &&
