@@ -150,10 +150,10 @@ describe('Chunk 1.1 — SH-03 Application Shell, SH-04 Home Dashboard & SH-05 No
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Verified Cooperatives in Register/i),
+        screen.getByText(/Enumerated Cooperatives/i),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/Unique Certificates in Circulation/i),
+        screen.getByText(/CooPay Statutory Levies Collected/i),
       ).toBeInTheDocument();
     });
 

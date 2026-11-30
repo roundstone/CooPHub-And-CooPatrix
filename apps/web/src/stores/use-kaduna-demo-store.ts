@@ -1,0 +1,2116 @@
+import { create } from 'zustand';
+
+export type CooperativeCategory =
+  | 'Multipurpose Cooperative'
+  | 'Agricultural & Produce Cooperative'
+  | 'Thrift, Credit & SACCO'
+  | 'Dairy & Livestock Cooperative'
+  | 'Women & Youth Enterprise Cooperative'
+  | 'Artisans & Crafts Cooperative';
+
+export type EnumerationStatus =
+  | 'Enumerated & Verified'
+  | 'Pending Field Verification'
+  | 'Imported via Bulk Upload'
+  | 'Flagged for Review';
+
+export type RegistrationStage =
+  | 'Draft Application'
+  | 'Submitted — Pending Area Officer Review'
+  | 'Area Officer Endorsed — Pending State Director Approval'
+  | 'Queried for Additional Documents'
+  | 'Approved & Certificate Issued';
+
+export type AccountReturnStatus =
+  | 'Not Yet Submitted'
+  | 'Submitted'
+  | 'Under Review'
+  | 'Accepted'
+  | 'Queried';
+
+export interface KadunaCooperativeTrustee {
+  id: string;
+  fullName: string;
+  role: 'President' | 'Vice President' | 'General Secretary' | 'Treasurer' | 'Financial Secretary';
+  phone: string;
+  gender: 'Male' | 'Female';
+  nationalIdNumber: string;
+}
+
+export interface KadunaLevyInvoice {
+  id: string;
+  invoiceNumber: string;
+  cooperativeId: string;
+  cooperativeName: string;
+  lgaId: string;
+  lgaName: string;
+  feeCategory:
+    | 'Cooperative Registration & Name Reservation Fee'
+    | 'Annual Regulatory Supervision & Audit Levy'
+    | 'Certificate Issuance & Seal Duty'
+    | 'Bye-Law Amendment & Filing Fee';
+  amountNaira: number;
+  status: 'Paid & Verified' | 'Pending Payment' | 'Bank Teller Evidence Uploaded';
+  paymentChannel?: 'CooPay Online Instant Transfer' | 'CooPay Card Checkout' | 'Bank Branch Teller Upload';
+  paymentReference?: string;
+  receiptNumber?: string;
+  bankName?: string;
+  tellerNumber?: string;
+  issuedAt: string;
+  paidAt?: string;
+}
+
+export interface KadunaAccountSubmission {
+  id: string;
+  submissionRef: string;
+  cooperativeId: string;
+  cooperativeName: string;
+  lgaId: string;
+  lgaName: string;
+  wardName: string;
+  financialYear: string;
+  totalRevenueNaira: number;
+  netSurplusNaira: number;
+  totalAssetsNaira: number;
+  memberSavingsNaira: number;
+  loanPortfolioNaira: number;
+  externalAuditorFirm: string;
+  submittedBy: string;
+  submittedAt: string;
+  status: AccountReturnStatus;
+  regulatorReviewer?: string;
+  regulatorRemarks?: string;
+  sourceChannel: 'Coopatrix Direct Financial Transmission' | 'CooPHuB Portal Upload';
+}
+
+export interface KadunaCooperativeMember {
+  id: string;
+  memberNumber: string;
+  fullName: string;
+  gender: 'Male' | 'Female';
+  phone: string;
+  email: string;
+  wardName: string;
+  lgaName: string;
+  occupation: string;
+  nationalIdNin: string;
+  bvnMasked: string;
+  joinedDate: string;
+  kycStatus: 'Verified' | 'Pending Review';
+  entranceFeePaidNaira: number;
+  sharesSubscribedCount: number;
+  shareCapitalNaira: number;
+  regularSavingsBalanceNaira: number;
+  targetSavingsBalanceNaira: number;
+  targetSavingsGoalName: string;
+  targetSavingsGoalAmountNaira: number;
+  activeLoanBalanceNaira: number;
+  nextOfKinName: string;
+  nextOfKinRelationship: string;
+  nextOfKinPhone: string;
+}
+
+export interface KadunaSavingsTransaction {
+  id: string;
+  reference: string;
+  memberId: string;
+  memberName: string;
+  memberNumber: string;
+  accountType: 'Regular Compulsory Savings' | 'Target Savings (Dry-Season Inputs)' | 'Share Capital Subscription';
+  transactionType: 'Deposit' | 'Withdrawal' | 'Dividend Credit';
+  channel: 'Counter Cash' | 'Bank Transfer' | 'Salary Deduction' | 'Year-End Dividend Allocation';
+  amountNaira: number;
+  runningBalanceNaira: number;
+  narration: string;
+  postedBy: string;
+  postedAt: string;
+}
+
+export interface KadunaLoanScheduleRow {
+  installmentNumber: number;
+  dueDate: string;
+  principalNaira: number;
+  interestNaira: number;
+  totalInstallmentNaira: number;
+  status: 'Paid' | 'Due Next' | 'Upcoming';
+  paidAt?: string;
+  receiptRef?: string;
+}
+
+export interface KadunaLoanRecord {
+  id: string;
+  loanNumber: string;
+  memberId: string;
+  memberName: string;
+  memberNumber: string;
+  productName: string;
+  purpose: string;
+  principalAmountNaira: number;
+  annualInterestRatePercent: number;
+  tenorMonths: number;
+  totalInterestNaira: number;
+  totalRepayableNaira: number;
+  amountPaidNaira: number;
+  outstandingBalanceNaira: number;
+  status:
+    | 'Submitted — Pending Credit Committee'
+    | 'Approved by Credit Committee'
+    | 'Disbursed & Active'
+    | 'Fully Repaid';
+  guarantorOneName: string;
+  guarantorTwoName: string;
+  appliedAt: string;
+  approvedAt?: string;
+  disbursedAt?: string;
+  schedule: KadunaLoanScheduleRow[];
+}
+
+export interface KadunaDividendAllocation {
+  memberId: string;
+  memberNumber: string;
+  memberName: string;
+  sharesHeld: number;
+  shareCapitalNaira: number;
+  SavingsBalanceNaira: number;
+  grossDividendNaira: number;
+  patronageRebateNaira: number;
+  totalPayoutNaira: number;
+  payoutOption: 'Credit to Savings Account' | 'Cash / Bank Payout' | 'Convert to Additional Shares';
+  postedStatus: 'Calculated' | 'Disbursed & Posted';
+}
+
+export interface KadunaStaffPayrollRecord {
+  id: string;
+  staffNumber: string;
+  fullName: string;
+  roleTitle: string;
+  department: string;
+  bankName: string;
+  accountNumberMasked: string;
+  basicSalaryNaira: number;
+  housingAllowanceNaira: number;
+  transportAllowanceNaira: number;
+  pensionDeductionNaira: number;
+  payeTaxDeductionNaira: number;
+  coopThriftDeductionNaira: number;
+  netPayNaira: number;
+  paymentStatus: 'Processed & Paid' | 'Pending Run';
+}
+
+export interface KadunaAgmResolution {
+  id: string;
+  code: string;
+  title: string;
+  summary: string;
+  category: 'Financial Appropriation' | 'Executive Election' | 'Bye-Law & Governance';
+  yesVotes: number;
+  noVotes: number;
+  abstainVotes: number;
+  userCastChoice?: 'Yes' | 'No' | 'Abstain';
+}
+
+export interface KadunaCooperativeRecord {
+  id: string;
+  enumerationCode: string;
+  registrationNumber: string;
+  certificateControlNumber: string;
+  name: string;
+  cooperativeType: CooperativeCategory;
+  stateId: string;
+  stateName: string;
+  lgaId: string;
+  lgaName: string;
+  wardId: string;
+  wardName: string;
+  physicalAddress: string;
+  gpsLatitude: string;
+  gpsLongitude: string;
+  foundedYear: number;
+  maleMembers: number;
+  femaleMembers: number;
+  youthMembers: number;
+  totalMembers: number;
+  shareCapitalNaira: number;
+  totalSavingsNaira: number;
+  activeLoanPortfolioNaira: number;
+  annualTurnoverNaira: number;
+  primaryBankName: string;
+  accountNumberMasked: string;
+  captureChannel: 'Area Officer Field Tablet' | 'Bulk Excel/CSV Import' | 'Self-Service Portal';
+  enumeratedByOfficer: string;
+  enumeratedAt: string;
+  enumerationStatus: EnumerationStatus;
+  registrationStage: RegistrationStage;
+  certificateIssuedAt?: string;
+  approvedByOfficer?: string;
+  areaOfficerReviewer?: string;
+  reviewerRemarks?: string;
+  isGoldenThread?: boolean;
+  trustees: KadunaCooperativeTrustee[];
+}
+
+export interface CoopatrixSetupConfig {
+  cooperativeType: CooperativeCategory;
+  enabledModules: string[];
+  ordinaryShareParValueNaira: number;
+  minimumOrdinaryShares: number;
+  preferenceShareParValueNaira: number;
+  entranceFeeNaira: number;
+  monthlyCompulsorySavingsNaira: number;
+  maxLoanToSavingsMultiplier: number;
+  fiscalYearEndMonth: string;
+  lastConfiguredAt: string;
+}
+
+interface KadunaDemoState {
+  goldenCooperativeId: string;
+  cooperatives: KadunaCooperativeRecord[];
+  levyInvoices: KadunaLevyInvoice[];
+  accountSubmissions: KadunaAccountSubmission[];
+  coopatrixSetup: CoopatrixSetupConfig;
+  members: KadunaCooperativeMember[];
+  savingsTransactions: KadunaSavingsTransaction[];
+  loans: KadunaLoanRecord[];
+  dividendRatePercent: number;
+  dividendPoolNaira: number;
+  dividendAllocations: KadunaDividendAllocation[];
+  payrollMonthLabel: string;
+  staffPayroll: KadunaStaffPayrollRecord[];
+  agmTitle: string;
+  agmDate: string;
+  agmVenue: string;
+  agmResolutions: KadunaAgmResolution[];
+
+  // Actions across Features #1 to #14
+  addOrUpdateEnumeratedCooperative: (
+    coop: Omit<KadunaCooperativeRecord, 'id' | 'enumerationCode' | 'totalMembers'> & { id?: string }
+  ) => KadunaCooperativeRecord;
+  importBulkCooperatives: (
+    rows: Array<{
+      name: string;
+      cooperativeType: CooperativeCategory;
+      lgaId: string;
+      lgaName: string;
+      wardId: string;
+      wardName: string;
+      physicalAddress: string;
+      gpsLatitude: string;
+      gpsLongitude: string;
+      maleMembers: number;
+      femaleMembers: number;
+      shareCapitalNaira: number;
+      totalSavingsNaira: number;
+      primaryBankName: string;
+      presidentName: string;
+      presidentPhone: string;
+    }>
+  ) => number;
+  updateRegistrationStage: (
+    cooperativeId: string,
+    stage: RegistrationStage,
+    actorName?: string,
+    remarks?: string
+  ) => void;
+  payLevyInvoice: (
+    invoiceId: string,
+    channel: NonNullable<KadunaLevyInvoice['paymentChannel']>,
+    bankName?: string,
+    tellerNumber?: string,
+    asTellerUploadPendingVerification?: boolean
+  ) => void;
+  createLevyInvoice: (payload: {
+    cooperativeId: string;
+    feeCategory: KadunaLevyInvoice['feeCategory'];
+    amountNaira: number;
+  }) => KadunaLevyInvoice;
+  verifyTellerInvoice: (invoiceId: string) => void;
+  updateAccountSubmissionStatus: (
+    submissionId: string,
+    status: AccountReturnStatus,
+    reviewer: string,
+    remarks: string
+  ) => void;
+  submitAnnualReturnFromCoopatrix: (payload: {
+    financialYear: string;
+    totalRevenueNaira: number;
+    netSurplusNaira: number;
+    totalAssetsNaira: number;
+    memberSavingsNaira: number;
+    loanPortfolioNaira: number;
+    externalAuditorFirm: string;
+    submittedBy: string;
+  }) => KadunaAccountSubmission;
+  updateCoopatrixSetup: (patch: Partial<CoopatrixSetupConfig>) => void;
+  addMember: (
+    member: Omit<
+      KadunaCooperativeMember,
+      'id' | 'memberNumber' | 'joinedDate' | 'regularSavingsBalanceNaira' | 'targetSavingsBalanceNaira' | 'activeLoanBalanceNaira'
+    >
+  ) => KadunaCooperativeMember;
+  postSavingsDeposit: (payload: {
+    memberId: string;
+    accountType: KadunaSavingsTransaction['accountType'];
+    channel: KadunaSavingsTransaction['channel'];
+    amountNaira: number;
+    narration: string;
+    postedBy: string;
+  }) => KadunaSavingsTransaction;
+  applyForLoan: (payload: {
+    memberId: string;
+    productName: string;
+    purpose: string;
+    principalAmountNaira: number;
+    annualInterestRatePercent: number;
+    tenorMonths: number;
+    guarantorOneName: string;
+    guarantorTwoName: string;
+  }) => KadunaLoanRecord;
+  advanceLoanStatus: (
+    loanId: string,
+    nextStatus: KadunaLoanRecord['status']
+  ) => void;
+  postLoanRepayment: (loanId: string, installmentNumber: number) => void;
+  runYearEndDividend: (
+    ratePercent: number,
+    defaultPayoutOption?: KadunaDividendAllocation['payoutOption']
+  ) => void;
+  updateMemberDividendOption: (
+    memberId: string,
+    payoutOption: KadunaDividendAllocation['payoutOption']
+  ) => void;
+  disburseDividends: () => void;
+  runMonthlyPayroll: (monthLabel: string) => void;
+  castAgmVote: (resolutionId: string, choice: 'Yes' | 'No' | 'Abstain') => void;
+  resetKadunaDemo: () => void;
+}
+
+const INITIAL_COOPERATIVES: KadunaCooperativeRecord[] = [
+  {
+    id: 'COOP-NG-KD-2026-0001',
+    enumerationCode: 'ENUM-KD-2026-00142',
+    registrationNumber: 'KD-COOP-2026-00142',
+    certificateControlNumber: 'CERT-NG-KD-2026-00142',
+    name: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    cooperativeType: 'Multipurpose Cooperative',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-NORTH',
+    lgaName: 'Kaduna North LGA',
+    wardId: 'WRD-KDN-01',
+    wardName: 'Unguwan Rimi Ward',
+    physicalAddress: 'Plot 18 Tafawa Balewa Way, Unguwan Rimi GRA, Kaduna North',
+    gpsLatitude: '10.5264° N',
+    gpsLongitude: '7.4388° E',
+    foundedYear: 2021,
+    maleMembers: 84,
+    femaleMembers: 112,
+    youthMembers: 68,
+    totalMembers: 196,
+    shareCapitalNaira: 19600000,
+    totalSavingsNaira: 48750000,
+    activeLoanPortfolioNaira: 31400000,
+    annualTurnoverNaira: 84200000,
+    primaryBankName: 'First Bank of Nigeria',
+    accountNumberMasked: '2034891204',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mallam Musa Abdullahi (Kaduna North Area Office)',
+    enumeratedAt: '2026-11-18T09:30:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-24T14:15:00Z',
+    areaOfficerReviewer: 'Mallam Musa Abdullahi (Area Officer, Kaduna North)',
+    approvedByOfficer: 'Alhaji Suleiman Abdulkadir (Director of Cooperatives, Kaduna State)',
+    isGoldenThread: true,
+    trustees: [
+      {
+        id: 'TR-KD-01',
+        fullName: 'Alhaji Kabiru Bello',
+        role: 'President',
+        phone: '+234 803 412 8890',
+        gender: 'Male',
+        nationalIdNumber: '48192039481'
+      },
+      {
+        id: 'TR-KD-02',
+        fullName: 'Hajiya Amina Musa',
+        role: 'General Secretary',
+        phone: '+234 806 551 2309',
+        gender: 'Female',
+        nationalIdNumber: '59201847261'
+      },
+      {
+        id: 'TR-KD-03',
+        fullName: 'Mr. Yohanna Auta',
+        role: 'Treasurer',
+        phone: '+234 802 778 4512',
+        gender: 'Male',
+        nationalIdNumber: '62019483715'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0002',
+    enumerationCode: 'ENUM-KD-2026-00143',
+    registrationNumber: 'KD-COOP-2026-00143',
+    certificateControlNumber: 'CERT-NG-KD-2026-00143',
+    name: 'Samaru Agro-Allied & Ginger Farmers Cooperative Ltd',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-SABON',
+    lgaName: 'Sabon Gari LGA',
+    wardId: 'WRD-SBG-01',
+    wardName: 'Samaru Ward',
+    physicalAddress: 'Km 3 Sokoto Road, Opposite IAR Gate, Samaru, Zaria',
+    gpsLatitude: '11.1582° N',
+    gpsLongitude: '7.6481° E',
+    foundedYear: 2019,
+    maleMembers: 145,
+    femaleMembers: 95,
+    youthMembers: 90,
+    totalMembers: 240,
+    shareCapitalNaira: 24000000,
+    totalSavingsNaira: 62400000,
+    activeLoanPortfolioNaira: 44100000,
+    annualTurnoverNaira: 118500000,
+    primaryBankName: 'Jaiz Bank',
+    accountNumberMasked: '0004819203',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Hajiya Halima Danjuma (Sabon Gari Area Office)',
+    enumeratedAt: '2026-11-14T11:10:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-20T10:00:00Z',
+    areaOfficerReviewer: 'Hajiya Halima Danjuma',
+    approvedByOfficer: 'Alhaji Suleiman Abdulkadir',
+    trustees: [
+      {
+        id: 'TR-KD-04',
+        fullName: 'Alhaji Lawal Shehu',
+        role: 'President',
+        phone: '+234 803 998 1120',
+        gender: 'Male',
+        nationalIdNumber: '31920485712'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0003',
+    enumerationCode: 'ENUM-KD-2026-00144',
+    registrationNumber: 'KD-COOP-2026-00144',
+    certificateControlNumber: 'CERT-NG-KD-2026-00144',
+    name: 'Barnawa Women Micro-Credit & Thrift Society Ltd',
+    cooperativeType: 'Thrift, Credit & SACCO',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-SOUTH',
+    lgaName: 'Kaduna South LGA',
+    wardId: 'WRD-KDS-01',
+    wardName: 'Barnawa Ward',
+    physicalAddress: 'No. 12 Chalawa Crescent, Barnawa Phase II, Kaduna South',
+    gpsLatitude: '10.4718° N',
+    gpsLongitude: '7.4310° E',
+    foundedYear: 2022,
+    maleMembers: 18,
+    femaleMembers: 164,
+    youthMembers: 74,
+    totalMembers: 182,
+    shareCapitalNaira: 14560000,
+    totalSavingsNaira: 39200000,
+    activeLoanPortfolioNaira: 27850000,
+    annualTurnoverNaira: 53400000,
+    primaryBankName: 'Zenith Bank',
+    accountNumberMasked: '1019283746',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mrs. Grace Yakubu (Kaduna South Area Office)',
+    enumeratedAt: '2026-11-16T14:40:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Area Officer Endorsed — Pending State Director Approval',
+    areaOfficerReviewer: 'Mrs. Grace Yakubu',
+    trustees: [
+      {
+        id: 'TR-KD-05',
+        fullName: 'Mrs.Esther Luka Bako',
+        role: 'President',
+        phone: '+234 805 332 7104',
+        gender: 'Female',
+        nationalIdNumber: '74819203847'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0004',
+    enumerationCode: 'ENUM-KD-2026-00145',
+    registrationNumber: 'KD-COOP-2026-00145',
+    certificateControlNumber: 'CERT-NG-KD-2026-00145',
+    name: 'Sabon Tasha Artisans & Modern Agro-Processing Cooperative Ltd',
+    cooperativeType: 'Artisans & Crafts Cooperative',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-CHIKUN',
+    lgaName: 'Chikun LGA',
+    wardId: 'WRD-CHK-01',
+    wardName: 'Sabon Tasha Ward',
+    physicalAddress: '44 Kachia Road, Opposite NNPC Junction, Sabon Tasha, Chikun',
+    gpsLatitude: '10.4385° N',
+    gpsLongitude: '7.4562° E',
+    foundedYear: 2023,
+    maleMembers: 92,
+    femaleMembers: 58,
+    youthMembers: 85,
+    totalMembers: 150,
+    shareCapitalNaira: 11250000,
+    totalSavingsNaira: 24900000,
+    activeLoanPortfolioNaira: 16400000,
+    annualTurnoverNaira: 41200000,
+    primaryBankName: 'United Bank for Africa (UBA)',
+    accountNumberMasked: '2140982311',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mr.Bitrus Kazah (Chikun Area Office)',
+    enumeratedAt: '2026-11-21T10:05:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Submitted — Pending Area Officer Review',
+    trustees: [
+      {
+        id: 'TR-KD-06',
+        fullName: 'Mr. Daniel Gaiya',
+        role: 'President',
+        phone: '+234 809 114 6628',
+        gender: 'Male',
+        nationalIdNumber: '83910293847'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0005',
+    enumerationCode: 'ENUM-KD-2026-00146',
+    registrationNumber: 'KD-COOP-2026-00146',
+    certificateControlNumber: 'CERT-NG-KD-2026-00146',
+    name: 'Rigachikun Dairy & Pastoralist Cooperative Society Ltd',
+    cooperativeType: 'Dairy & Livestock Cooperative',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-IGABI',
+    lgaName: 'Igabi LGA',
+    wardId: 'WRD-IGB-01',
+    wardName: 'Rigachikun Ward',
+    physicalAddress: 'Km 14 Kaduna-Zaria Expressway, Rigachikun Milk Collection Hub',
+    gpsLatitude: '10.6412° N',
+    gpsLongitude: '7.4694° E',
+    foundedYear: 2020,
+    maleMembers: 118,
+    femaleMembers: 86,
+    youthMembers: 62,
+    totalMembers: 204,
+    shareCapitalNaira: 18360000,
+    totalSavingsNaira: 34800000,
+    activeLoanPortfolioNaira: 22900000,
+    annualTurnoverNaira: 76500000,
+    primaryBankName: 'Access Bank',
+    accountNumberMasked: '0789123409',
+    captureChannel: 'Bulk Excel/CSV Import',
+    enumeratedByOfficer: 'Mallam Abubakar Sani (Igabi Area Office)',
+    enumeratedAt: '2026-11-22T15:20:00Z',
+    enumerationStatus: 'Imported via Bulk Upload',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-23T12:00:00Z',
+    areaOfficerReviewer: 'Mallam Abubakar Sani',
+    approvedByOfficer: 'Alhaji Suleiman Abdulkadir',
+    trustees: [
+      {
+        id: 'TR-KD-07',
+        fullName: 'Ardo Usman Jallo',
+        role: 'President',
+        phone: '+234 803 612 9044',
+        gender: 'Male',
+        nationalIdNumber: '91029384756'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0006',
+    enumerationCode: 'ENUM-KD-2026-00147',
+    registrationNumber: 'KD-COOP-2026-00147',
+    certificateControlNumber: 'CERT-NG-KD-2026-00147',
+    name: 'Kafanchan Highland Ginger & Honey Producers Cooperative Ltd',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-JEMAA',
+    lgaName: "Jema'a LGA (Kafanchan)",
+    wardId: 'WRD-JMA-01',
+    wardName: 'Kafanchan A Ward',
+    physicalAddress: 'No. 9 Emir Road, Near Kafanchan Main Market, Jema’a LGA',
+    gpsLatitude: '9.5836° N',
+    gpsLongitude: '8.2926° E',
+    foundedYear: 2018,
+    maleMembers: 162,
+    femaleMembers: 148,
+    youthMembers: 110,
+    totalMembers: 310,
+    shareCapitalNaira: 31000000,
+    totalSavingsNaira: 74500000,
+    activeLoanPortfolioNaira: 51200000,
+    annualTurnoverNaira: 142000000,
+    primaryBankName: 'Guaranty Trust Bank (GTBank)',
+    accountNumberMasked: '0154892013',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mr. Sunday Kure (Kafanchan Zonal Office)',
+    enumeratedAt: '2026-11-12T08:45:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-19T16:30:00Z',
+    areaOfficerReviewer: 'Mr. Sunday Kure',
+    approvedByOfficer: 'Alhaji Suleiman Abdulkadir',
+    trustees: [
+      {
+        id: 'TR-KD-08',
+        fullName: 'Chief Istifanus Gwamna',
+        role: 'President',
+        phone: '+234 802 339 8712',
+        gender: 'Male',
+        nationalIdNumber: '19283746501'
+      }
+    ]
+  },
+  {
+    id: 'COOP-NG-KD-2026-0007',
+    enumerationCode: 'ENUM-KD-2026-00148',
+    registrationNumber: 'KD-COOP-2026-00148',
+    certificateControlNumber: 'CERT-NG-KD-2026-00148',
+    name: 'Tudun Wada Zaria Scholars & Staff Multipurpose Cooperative Ltd',
+    cooperativeType: 'Thrift, Credit & SACCO',
+    stateId: 'NG-KD',
+    stateName: 'Kaduna State',
+    lgaId: 'NG-KD-ZARIA',
+    lgaName: 'Zaria LGA',
+    wardId: 'WRD-ZAR-01',
+    wardName: 'Tudun Wada Zaria Ward',
+    physicalAddress: '15 Kofar Doka Hospital Road, Tudun Wada, Zaria',
+    gpsLatitude: '11.0855° N',
+    gpsLongitude: '7.7199° E',
+    foundedYear: 2020,
+    maleMembers: 104,
+    femaleMembers: 88,
+    youthMembers: 45,
+    totalMembers: 192,
+    shareCapitalNaira: 23040000,
+    totalSavingsNaira: 56800000,
+    activeLoanPortfolioNaira: 39400000,
+    annualTurnoverNaira: 79300000,
+    primaryBankName: 'First Bank of Nigeria',
+    accountNumberMasked: '3091827364',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mallam Nuhu Bamalli (Zaria Area Office)',
+    enumeratedAt: '2026-11-15T13:15:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-22T11:45:00Z',
+    areaOfficerReviewer: 'Mallam Nuhu Bamalli',
+    approvedByOfficer: 'Alhaji Suleiman Abdulkadir',
+    trustees: [
+      {
+        id: 'TR-KD-09',
+        fullName: 'Dr. Mahmud Aliyu',
+        role: 'President',
+        phone: '+234 803 700 4129',
+        gender: 'Male',
+        nationalIdNumber: '56473829102'
+      }
+    ]
+  }
+];
+
+const INITIAL_LEVY_INVOICES: KadunaLevyInvoice[] = [
+  {
+    id: 'INV-KD-2026-001',
+    invoiceNumber: 'CP-KD-2026-8841',
+    cooperativeId: 'COOP-NG-KD-2026-0001',
+    cooperativeName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    lgaId: 'NG-KD-NORTH',
+    lgaName: 'Kaduna North',
+    feeCategory: 'Cooperative Registration & Name Reservation Fee',
+    amountNaira: 50000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'COOPAY-NG-KD-9948120',
+    receiptNumber: 'RCP-KD-2026-00412',
+    bankName: 'First Bank of Nigeria',
+    issuedAt: '2026-11-19T10:00:00Z',
+    paidAt: '2026-11-19T10:14:22Z'
+  },
+  {
+    id: 'INV-KD-2026-002',
+    invoiceNumber: 'CP-KD-2026-8894',
+    cooperativeId: 'COOP-NG-KD-2026-0001',
+    cooperativeName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    lgaId: 'NG-KD-NORTH',
+    lgaName: 'Kaduna North',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 125000,
+    status: 'Pending Payment',
+    issuedAt: '2026-11-28T09:00:00Z'
+  },
+  {
+    id: 'INV-KD-2026-003',
+    invoiceNumber: 'CP-KD-2026-8790',
+    cooperativeId: 'COOP-NG-KD-2026-0002',
+    cooperativeName: 'Samaru Agro-Allied & Ginger Farmers Cooperative Ltd',
+    lgaId: 'NG-KD-SGARI',
+    lgaName: 'Sabon Gari',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 150000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Card Checkout',
+    paymentReference: 'COOPAY-NG-KD-9912044',
+    receiptNumber: 'RCP-KD-2026-00389',
+    bankName: 'Jaiz Bank',
+    issuedAt: '2026-11-15T08:30:00Z',
+    paidAt: '2026-11-16T14:20:00Z'
+  },
+  {
+    id: 'INV-KD-2026-004',
+    invoiceNumber: 'CP-KD-2026-8812',
+    cooperativeId: 'COOP-NG-KD-2026-0006',
+    cooperativeName: 'Kafanchan Highland Ginger & Honey Producers Cooperative Ltd',
+    lgaId: 'NG-KD-JEMAA',
+    lgaName: "Jema'a (Kafanchan)",
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 185000,
+    status: 'Paid & Verified',
+    paymentChannel: 'Bank Branch Teller Upload',
+    paymentReference: 'TELLER-GTB-4481920',
+    receiptNumber: 'RCP-KD-2026-00398',
+    bankName: 'Guaranty Trust Bank (GTBank)',
+    tellerNumber: 'GTB-KD-8839201',
+    issuedAt: '2026-11-18T11:00:00Z',
+    paidAt: '2026-11-20T09:45:00Z'
+  },
+  {
+    id: 'INV-KD-2026-005',
+    invoiceNumber: 'CP-KD-2026-8860',
+    cooperativeId: 'COOP-NG-KD-2026-0003',
+    cooperativeName: 'Barnawa Women Micro-Credit & Thrift Society Ltd',
+    lgaId: 'NG-KD-SOUTH',
+    lgaName: 'Kaduna South',
+    feeCategory: 'Cooperative Registration & Name Reservation Fee',
+    amountNaira: 50000,
+    status: 'Bank Teller Evidence Uploaded',
+    paymentChannel: 'Bank Branch Teller Upload',
+    paymentReference: 'TELLER-ZEN-7719204',
+    bankName: 'Zenith Bank',
+    tellerNumber: 'ZEN-BARNAWA-119203',
+    issuedAt: '2026-11-25T13:15:00Z',
+    paidAt: '2026-11-26T15:10:00Z'
+  }
+];
+
+const INITIAL_ACCOUNT_SUBMISSIONS: KadunaAccountSubmission[] = [
+  {
+    id: 'AS-KD-2026-001',
+    submissionRef: 'RET-KD-2026-00142',
+    cooperativeId: 'COOP-NG-KD-2026-0001',
+    cooperativeName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    lgaId: 'NG-KD-NORTH',
+    lgaName: 'Kaduna North',
+    wardName: 'Unguwan Rimi',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 84200000,
+    netSurplusNaira: 14850000,
+    totalAssetsNaira: 102400000,
+    memberSavingsNaira: 48750000,
+    loanPortfolioNaira: 31400000,
+    externalAuditorFirm: 'Danladi, Bako & Co. (Chartered Accountants, Kaduna)',
+    submittedBy: 'Mr. Yohanna Auta (Treasurer)',
+    submittedAt: '2026-11-28T16:40:00Z',
+    status: 'Under Review',
+    regulatorReviewer: 'Hajiya Zainab Lawal (Chief Cooperative Auditor, Kaduna)',
+    regulatorRemarks: 'Trial balance and audited surplus schedule match Coopatrix ledger extract.',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-KD-2026-002',
+    submissionRef: 'RET-KD-2026-00143',
+    cooperativeId: 'COOP-NG-KD-2026-0002',
+    cooperativeName: 'Samaru Agro-Allied & Ginger Farmers Cooperative Ltd',
+    lgaId: 'NG-KD-SGARI',
+    lgaName: 'Sabon Gari',
+    wardName: 'Samaru',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 118500000,
+    netSurplusNaira: 21400000,
+    totalAssetsNaira: 138900000,
+    memberSavingsNaira: 62400000,
+    loanPortfolioNaira: 44100000,
+    externalAuditorFirm: 'Ahmadu Bello Consulting & Audit Partners, Zaria',
+    submittedBy: 'Alhaji Lawal Shehu (President)',
+    submittedAt: '2026-11-21T11:20:00Z',
+    status: 'Accepted',
+    regulatorReviewer: 'Alhaji Suleiman Abdulkadir (Director of Cooperatives)',
+    regulatorRemarks: 'Statutory reserve appropriation (25%) and audit certificate verified.',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-KD-2026-003',
+    submissionRef: 'RET-KD-2026-00146',
+    cooperativeId: 'COOP-NG-KD-2026-0005',
+    cooperativeName: 'Rigachikun Dairy & Pastoralist Cooperative Society Ltd',
+    lgaId: 'NG-KD-IGABI',
+    lgaName: 'Igabi',
+    wardName: 'Rigachikun',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 76500000,
+    netSurplusNaira: 9800000,
+    totalAssetsNaira: 81200000,
+    memberSavingsNaira: 34800000,
+    loanPortfolioNaira: 22900000,
+    externalAuditorFirm: 'Arewa Audit & Advisory Services, Kaduna',
+    submittedBy: 'Ardo Usman Jallo (President)',
+    submittedAt: '2026-11-25T14:05:00Z',
+    status: 'Queried',
+    regulatorReviewer: 'Hajiya Zainab Lawal (Chief Cooperative Auditor, Kaduna)',
+    regulatorRemarks: 'Please attach signed cold-chain equipment depreciation schedule for Rigachikun collection hub.',
+    sourceChannel: 'CooPHuB Portal Upload'
+  },
+  {
+    id: 'AS-KD-2026-004',
+    submissionRef: 'RET-KD-2026-00147',
+    cooperativeId: 'COOP-NG-KD-2026-0006',
+    cooperativeName: 'Kafanchan Highland Ginger & Honey Producers Cooperative Ltd',
+    lgaId: 'NG-KD-JEMAA',
+    lgaName: "Jema'a (Kafanchan)",
+    wardName: 'Kafanchan A',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 142000000,
+    netSurplusNaira: 28900000,
+    totalAssetsNaira: 164500000,
+    memberSavingsNaira: 74500000,
+    loanPortfolioNaira: 51200000,
+    externalAuditorFirm: 'Southern Kaduna Chartered Auditors LLP',
+    submittedBy: 'Chief Istifanus Gwamna (President)',
+    submittedAt: '2026-11-27T10:15:00Z',
+    status: 'Submitted',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  }
+];
+
+const INITIAL_MEMBERS: KadunaCooperativeMember[] = [
+  {
+    id: 'MEM-KD-001',
+    memberNumber: 'ZSM-2026-001',
+    fullName: 'Alhaji Kabiru Bello',
+    gender: 'Male',
+    phone: '+234 803 412 8890',
+    email: 'kabiru.bello@zazzausunrise.org.ng',
+    wardName: 'Unguwan Rimi',
+    lgaName: 'Kaduna North',
+    occupation: 'Agro-Commodity Merchant & Irrigated Maize Farmer',
+    nationalIdNin: '48192039481',
+    bvnMasked: '2214••••901',
+    joinedDate: '2021-03-15',
+    kycStatus: 'Verified',
+    entranceFeePaidNaira: 5000,
+    sharesSubscribedCount: 150,
+    shareCapitalNaira: 150000,
+    regularSavingsBalanceNaira: 850000,
+    targetSavingsBalanceNaira: 420000,
+    targetSavingsGoalName: 'Dry-Season Solar Irrigation Pump Target Savings',
+    targetSavingsGoalAmountNaira: 600000,
+    activeLoanBalanceNaira: 750000,
+    nextOfKinName: 'Hajiya Bilkisu Kabiru Bello',
+    nextOfKinRelationship: 'Spouse',
+    nextOfKinPhone: '+234 803 912 4401'
+  },
+  {
+    id: 'MEM-KD-002',
+    memberNumber: 'ZSM-2026-002',
+    fullName: 'Hajiya Amina Musa',
+    gender: 'Female',
+    phone: '+234 806 551 2309',
+    email: 'amina.musa@zazzausunrise.org.ng',
+    wardName: 'Kawo',
+    lgaName: 'Kaduna North',
+    occupation: 'Poultry & Soybean Processing Entrepreneur',
+    nationalIdNin: '59201847261',
+    bvnMasked: '2238••••412',
+    joinedDate: '2021-04-02',
+    kycStatus: 'Verified',
+    entranceFeePaidNaira: 5000,
+    sharesSubscribedCount: 120,
+    shareCapitalNaira: 120000,
+    regularSavingsBalanceNaira: 640000,
+    targetSavingsBalanceNaira: 350000,
+    targetSavingsGoalName: 'Day-Old Chicks & Feed Stocking Target Savings',
+    targetSavingsGoalAmountNaira: 500000,
+    activeLoanBalanceNaira: 480000,
+    nextOfKinName: 'Mallam Ibrahim Musa',
+    nextOfKinRelationship: 'Spouse',
+    nextOfKinPhone: '+234 806 118 3390'
+  },
+  {
+    id: 'MEM-KD-003',
+    memberNumber: 'ZSM-2026-003',
+    fullName: 'Mr. Yohanna Auta',
+    gender: 'Male',
+    phone: '+234 802 778 4512',
+    email: 'yohanna.auta@zazzausunrise.org.ng',
+    wardName: 'Barnawa',
+    lgaName: 'Kaduna South',
+    occupation: 'Chartered Accounting Technician & Grain Distributor',
+    nationalIdNin: '62019483715',
+    bvnMasked: '2241••••783',
+    joinedDate: '2021-05-10',
+    kycStatus: 'Verified',
+    entranceFeePaidNaira: 5000,
+    sharesSubscribedCount: 100,
+    shareCapitalNaira: 100000,
+    regularSavingsBalanceNaira: 520000,
+    targetSavingsBalanceNaira: 280000,
+    targetSavingsGoalName: 'Warehouse Silo Lease Target Savings',
+    targetSavingsGoalAmountNaira: 400000,
+    activeLoanBalanceNaira: 0,
+    nextOfKinName: 'Mrs. Rebecca Yohanna Auta',
+    nextOfKinRelationship: 'Spouse',
+    nextOfKinPhone: '+234 802 441 9082'
+  },
+  {
+    id: 'MEM-KD-004',
+    memberNumber: 'ZSM-2026-004',
+    fullName: 'Mrs. Blessing Danjuma',
+    gender: 'Female',
+    phone: '+234 805 889 1023',
+    email: 'blessing.danjuma@zazzausunrise.org.ng',
+    wardName: 'Sabon Tasha',
+    lgaName: 'Chikun',
+    occupation: 'Ginger Oil Extraction & Packaging Processor',
+    nationalIdNin: '71829304958',
+    bvnMasked: '2250••••119',
+    joinedDate: '2022-02-19',
+    kycStatus: 'Verified',
+    entranceFeePaidNaira: 5000,
+    sharesSubscribedCount: 80,
+    shareCapitalNaira: 80000,
+    regularSavingsBalanceNaira: 410000,
+    targetSavingsBalanceNaira: 195000,
+    targetSavingsGoalName: 'Stainless Dehydrator Equipment Target Savings',
+    targetSavingsGoalAmountNaira: 350000,
+    activeLoanBalanceNaira: 300000,
+    nextOfKinName: 'Mr. Luka Danjuma',
+    nextOfKinRelationship: 'Brother',
+    nextOfKinPhone: '+234 805 612 7741'
+  },
+  {
+    id: 'MEM-KD-005',
+    memberNumber: 'ZSM-2026-005',
+    fullName: 'Mallam Sani Abdullahi',
+    gender: 'Male',
+    phone: '+234 803 619 7740',
+    email: 'sani.abdullahi@zazzausunrise.org.ng',
+    wardName: 'Samaru',
+    lgaName: 'Sabon Gari',
+    occupation: 'Seed Multiplication & Fertilizer Outgrower Lead',
+    nationalIdNin: '82910394857',
+    bvnMasked: '2269••••654',
+    joinedDate: '2022-09-11',
+    kycStatus: 'Verified',
+    entranceFeePaidNaira: 5000,
+    sharesSubscribedCount: 100,
+    shareCapitalNaira: 100000,
+    regularSavingsBalanceNaira: 495000,
+    targetSavingsBalanceNaira: 240000,
+    targetSavingsGoalName: 'Dry-Season Input Target Savings',
+    targetSavingsGoalAmountNaira: 300000,
+    activeLoanBalanceNaira: 0,
+    nextOfKinName: 'Hajiya Zainab Sani',
+    nextOfKinRelationship: 'Spouse',
+    nextOfKinPhone: '+234 803 771 8821'
+  }
+];
+
+const INITIAL_SAVINGS_TRANSACTIONS: KadunaSavingsTransaction[] = [
+  {
+    id: 'SAV-TX-001',
+    reference: 'DEP-KD-2026-9012',
+    memberId: 'MEM-KD-001',
+    memberName: 'Alhaji Kabiru Bello',
+    memberNumber: 'ZSM-2026-001',
+    accountType: 'Regular Compulsory Savings',
+    transactionType: 'Deposit',
+    channel: 'Bank Transfer',
+    amountNaira: 75000,
+    runningBalanceNaira: 850000,
+    narration: 'November 2026 monthly compulsory thrift savings transfer',
+    postedBy: 'Mr. Yohanna Auta (Treasurer)',
+    postedAt: '2026-11-25T10:15:00Z'
+  },
+  {
+    id: 'SAV-TX-002',
+    reference: 'DEP-KD-2026-9013',
+    memberId: 'MEM-KD-002',
+    memberName: 'Hajiya Amina Musa',
+    memberNumber: 'ZSM-2026-002',
+    accountType: 'Target Savings (Dry-Season Inputs)',
+    transactionType: 'Deposit',
+    channel: 'Counter Cash',
+    amountNaira: 50000,
+    runningBalanceNaira: 350000,
+    narration: 'Target savings contribution towards poultry feed stocking',
+    postedBy: 'Mr. Yohanna Auta (Treasurer)',
+    postedAt: '2026-11-26T12:40:00Z'
+  },
+  {
+    id: 'SAV-TX-003',
+    reference: 'DEP-KD-2026-9014',
+    memberId: 'MEM-KD-003',
+    memberName: 'Mr. Yohanna Auta',
+    memberNumber: 'ZSM-2026-003',
+    accountType: 'Regular Compulsory Savings',
+    transactionType: 'Deposit',
+    channel: 'Salary Deduction',
+    amountNaira: 45000,
+    runningBalanceNaira: 520000,
+    narration: 'Automated monthly payroll check-off deduction',
+    postedBy: 'Payroll Engine (Coopatrix)',
+    postedAt: '2026-11-27T15:00:00Z'
+  },
+  {
+    id: 'SAV-TX-004',
+    reference: 'DEP-KD-2026-9015',
+    memberId: 'MEM-KD-004',
+    memberName: 'Mrs. Blessing Danjuma',
+    memberNumber: 'ZSM-2026-004',
+    accountType: 'Regular Compulsory Savings',
+    transactionType: 'Deposit',
+    channel: 'Counter Cash',
+    amountNaira: 35000,
+    runningBalanceNaira: 410000,
+    narration: 'Weekly market proceeds thrift deposit at Unguwan Rimi office',
+    postedBy: 'Mr. Yohanna Auta (Treasurer)',
+    postedAt: '2026-11-28T09:50:00Z'
+  }
+];
+
+const INITIAL_LOANS: KadunaLoanRecord[] = [
+  {
+    id: 'LN-KD-2026-001',
+    loanNumber: 'ZSM-LN-2026-041',
+    memberId: 'MEM-KD-001',
+    memberName: 'Alhaji Kabiru Bello',
+    memberNumber: 'ZSM-2026-001',
+    productName: 'Dry-Season Agro-Input & Irrigation Facility',
+    purpose: 'Purchase of 2-inch solar submersible irrigation pump and hybrid maize seeds in Kaduna North',
+    principalAmountNaira: 900000,
+    annualInterestRatePercent: 12,
+    tenorMonths: 6,
+    totalInterestNaira: 54000,
+    totalRepayableNaira: 954000,
+    amountPaidNaira: 159000,
+    outstandingBalanceNaira: 795000,
+    status: 'Disbursed & Active',
+    guarantorOneName: 'Hajiya Amina Musa (ZSM-2026-002)',
+    guarantorTwoName: 'Mr. Yohanna Auta (ZSM-2026-003)',
+    appliedAt: '2026-10-10T09:00:00Z',
+    approvedAt: '2026-10-14T14:30:00Z',
+    disbursedAt: '2026-10-15T11:00:00Z',
+    schedule: [
+      {
+        installmentNumber: 1,
+        dueDate: '2026-11-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Paid',
+        paidAt: '2026-11-14T16:10:00Z',
+        receiptRef: 'LRP-KD-2026-104'
+      },
+      {
+        installmentNumber: 2,
+        dueDate: '2026-12-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Due Next'
+      },
+      {
+        installmentNumber: 3,
+        dueDate: '2027-01-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 4,
+        dueDate: '2027-02-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 5,
+        dueDate: '2027-03-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 6,
+        dueDate: '2027-04-15',
+        principalNaira: 150000,
+        interestNaira: 9000,
+        totalInstallmentNaira: 159000,
+        status: 'Upcoming'
+      }
+    ]
+  },
+  {
+    id: 'LN-KD-2026-002',
+    loanNumber: 'ZSM-LN-2026-042',
+    memberId: 'MEM-KD-002',
+    memberName: 'Hajiya Amina Musa',
+    memberNumber: 'ZSM-2026-002',
+    productName: 'SME Working Capital & Poultry Feed Loan',
+    purpose: 'Bulk procurement of 120 bags of layer mash and soybean meal in Kawo Market',
+    principalAmountNaira: 600000,
+    annualInterestRatePercent: 10,
+    tenorMonths: 6,
+    totalInterestNaira: 30000,
+    totalRepayableNaira: 630000,
+    amountPaidNaira: 105000,
+    outstandingBalanceNaira: 525000,
+    status: 'Disbursed & Active',
+    guarantorOneName: 'Alhaji Kabiru Bello (ZSM-2026-001)',
+    guarantorTwoName: 'Mrs. Blessing Danjuma (ZSM-2026-004)',
+    appliedAt: '2026-10-20T10:00:00Z',
+    approvedAt: '2026-10-22T15:00:00Z',
+    disbursedAt: '2026-10-23T09:30:00Z',
+    schedule: [
+      {
+        installmentNumber: 1,
+        dueDate: '2026-11-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Paid',
+        paidAt: '2026-11-22T13:45:00Z',
+        receiptRef: 'LRP-KD-2026-118'
+      },
+      {
+        installmentNumber: 2,
+        dueDate: '2026-12-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Due Next'
+      },
+      {
+        installmentNumber: 3,
+        dueDate: '2027-01-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 4,
+        dueDate: '2027-02-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 5,
+        dueDate: '2027-03-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 6,
+        dueDate: '2027-04-23',
+        principalNaira: 100000,
+        interestNaira: 5000,
+        totalInstallmentNaira: 105000,
+        status: 'Upcoming'
+      }
+    ]
+  },
+  {
+    id: 'LN-KD-2026-003',
+    loanNumber: 'ZSM-LN-2026-043',
+    memberId: 'MEM-KD-005',
+    memberName: 'Mallam Sani Abdullahi',
+    memberNumber: 'ZSM-2026-005',
+    productName: 'Dry-Season Agro-Input & Irrigation Facility',
+    purpose: 'Procurement of certified foundation maize & ginger rhizome inputs for Samaru outgrower plot',
+    principalAmountNaira: 450000,
+    annualInterestRatePercent: 12,
+    tenorMonths: 6,
+    totalInterestNaira: 27000,
+    totalRepayableNaira: 477000,
+    amountPaidNaira: 0,
+    outstandingBalanceNaira: 477000,
+    status: 'Submitted — Pending Credit Committee',
+    guarantorOneName: 'Alhaji Kabiru Bello (ZSM-2026-001)',
+    guarantorTwoName: 'Mr. Yohanna Auta (ZSM-2026-003)',
+    appliedAt: '2026-11-28T11:20:00Z',
+    schedule: [
+      {
+        installmentNumber: 1,
+        dueDate: '2026-12-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Due Next'
+      },
+      {
+        installmentNumber: 2,
+        dueDate: '2027-01-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 3,
+        dueDate: '2027-02-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 4,
+        dueDate: '2027-03-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 5,
+        dueDate: '2027-04-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Upcoming'
+      },
+      {
+        installmentNumber: 6,
+        dueDate: '2027-05-28',
+        principalNaira: 75000,
+        interestNaira: 4500,
+        totalInstallmentNaira: 79500,
+        status: 'Upcoming'
+      }
+    ]
+  }
+];
+
+function buildInitialDividendAllocations(
+  members: KadunaCooperativeMember[],
+  ratePercent: number
+): KadunaDividendAllocation[] {
+  return members.map((member, index) => {
+    const grossDividendNaira = Math.round((member.shareCapitalNaira * ratePercent) / 100);
+    const patronageRebateNaira = Math.round(member.regularSavingsBalanceNaira * 0.05);
+    const options: Array<KadunaDividendAllocation['payoutOption']> = [
+      'Credit to Savings Account',
+      'Cash / Bank Payout',
+      'Convert to Additional Shares'
+    ];
+    return {
+      memberId: member.id,
+      memberNumber: member.memberNumber,
+      memberName: member.fullName,
+      sharesHeld: member.sharesSubscribedCount,
+      shareCapitalNaira: member.shareCapitalNaira,
+      SavingsBalanceNaira: member.regularSavingsBalanceNaira,
+      grossDividendNaira,
+      patronageRebateNaira,
+      totalPayoutNaira: grossDividendNaira + patronageRebateNaira,
+      payoutOption: options[index % options.length],
+      postedStatus: 'Calculated'
+    };
+  });
+}
+
+const INITIAL_STAFF_PAYROLL: KadunaStaffPayrollRecord[] = [
+  {
+    id: 'STF-KD-001',
+    staffNumber: 'ZSM-EMP-001',
+    fullName: 'Mallam Suleiman Garba',
+    roleTitle: 'Cooperative General Manager',
+    department: 'Executive Operations & Registry',
+    bankName: 'First Bank of Nigeria',
+    accountNumberMasked: '3049••••118',
+    basicSalaryNaira: 185000,
+    housingAllowanceNaira: 45000,
+    transportAllowanceNaira: 30000,
+    pensionDeductionNaira: 14800,
+    payeTaxDeductionNaira: 16200,
+    coopThriftDeductionNaira: 15000,
+    netPayNaira: 214000,
+    paymentStatus: 'Processed & Paid'
+  },
+  {
+    id: 'STF-KD-002',
+    staffNumber: 'ZSM-EMP-002',
+    fullName: 'Miss Hannatu Yakubu',
+    roleTitle: 'Senior SACCO Accountant & Cashier',
+    department: 'Finance, Treasury & Member Ledger',
+    bankName: 'Zenith Bank',
+    accountNumberMasked: '2081••••542',
+    basicSalaryNaira: 145000,
+    housingAllowanceNaira: 35000,
+    transportAllowanceNaira: 25000,
+    pensionDeductionNaira: 11600,
+    payeTaxDeductionNaira: 11400,
+    coopThriftDeductionNaira: 12000,
+    netPayNaira: 170000,
+    paymentStatus: 'Processed & Paid'
+  },
+  {
+    id: 'STF-KD-003',
+    staffNumber: 'ZSM-EMP-003',
+    fullName: 'Mr. Ibrahim Abdulkadir',
+    roleTitle: 'Agronomy Extension & Credit Officer',
+    department: 'Field Supervision & Agro-Warehouse',
+    bankName: 'Jaiz Bank',
+    accountNumberMasked: '0005••••890',
+    basicSalaryNaira: 125000,
+    housingAllowanceNaira: 28000,
+    transportAllowanceNaira: 24000,
+    pensionDeductionNaira: 10000,
+    payeTaxDeductionNaira: 9500,
+    coopThriftDeductionNaira: 10000,
+    netPayNaira: 147500,
+    paymentStatus: 'Processed & Paid'
+  },
+  {
+    id: 'STF-KD-004',
+    staffNumber: 'ZSM-EMP-004',
+    fullName: 'Mrs. Victoria Bako',
+    roleTitle: 'Member Relations & Front Desk Officer',
+    department: 'Member Onboarding & Passbook Desk',
+    bankName: 'United Bank for Africa (UBA)',
+    accountNumberMasked: '2119••••304',
+    basicSalaryNaira: 98000,
+    housingAllowanceNaira: 22000,
+    transportAllowanceNaira: 18000,
+    pensionDeductionNaira: 7840,
+    payeTaxDeductionNaira: 6660,
+    coopThriftDeductionNaira: 8000,
+    netPayNaira: 115500,
+    paymentStatus: 'Processed & Paid'
+  }
+];
+
+const INITIAL_AGM_RESOLUTIONS: KadunaAgmResolution[] = [
+  {
+    id: 'AGM-RES-01',
+    code: 'Resolution 1',
+    title: 'Adoption of Audited Financial Statements & 15% Year-End Dividend Declaration',
+    summary:
+      'Approve the FY 2025/2026 Audited Financial Statements prepared by Danladi, Bako & Co. and declare a 15% share dividend plus 5% savings patronage rebate across all 196 members.',
+    category: 'Financial Appropriation',
+    yesVotes: 164,
+    noVotes: 6,
+    abstainVotes: 4,
+    userCastChoice: 'Yes'
+  },
+  {
+    id: 'AGM-RES-02',
+    code: 'Resolution 2',
+    title: 'Procurement of Unguwan Rimi Solar Cold-Room & Grain Aggregation Warehouse',
+    summary:
+      'Authorize the Management Committee to invest ₦18,500,000 from the Statutory Development Reserve in a 40-metric-ton solar agro-warehouse facility in Kaduna North.',
+    category: 'Bye-Law & Governance',
+    yesVotes: 158,
+    noVotes: 11,
+    abstainVotes: 5
+  },
+  {
+    id: 'AGM-RES-03',
+    code: 'Resolution 3',
+    title: 'Re-Election of Executive Management & Credit Committee Officers for 2026–2028 Tenure',
+    summary:
+      'Ratify the unopposed re-election of Alhaji Kabiru Bello (President), Hajiya Amina Musa (General Secretary), and Mr. Yohanna Auta (Treasurer) under the Kaduna State Cooperative Societies Law.',
+    category: 'Executive Election',
+    yesVotes: 169,
+    noVotes: 3,
+    abstainVotes: 2
+  }
+];
+
+const INITIAL_SETUP_CONFIG: CoopatrixSetupConfig = {
+  cooperativeType: 'Multipurpose Cooperative',
+  enabledModules: [
+    'Membership & KYC Registry',
+    'Share Capital & Entrance Fees',
+    'Compulsory & Target Savings (SACCO)',
+    'Credit Committee & Loan Portfolio',
+    'Year-End Surplus & Dividend Engine',
+    'Staff HR & Monthly Payroll',
+    'Financial Statements & CooPHuB Regulatory Returns',
+    'AGM Notice & Electronic Voting'
+  ],
+  ordinaryShareParValueNaira: 1000,
+  minimumOrdinaryShares: 50,
+  preferenceShareParValueNaira: 5000,
+  entranceFeeNaira: 5000,
+  monthlyCompulsorySavingsNaira: 20000,
+  maxLoanToSavingsMultiplier: 2,
+  fiscalYearEndMonth: 'October',
+  lastConfiguredAt: '2026-11-24T15:00:00Z'
+};
+
+export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
+      goldenCooperativeId: 'COOP-NG-KD-2026-0001',
+      cooperatives: INITIAL_COOPERATIVES,
+      levyInvoices: INITIAL_LEVY_INVOICES,
+      accountSubmissions: INITIAL_ACCOUNT_SUBMISSIONS,
+      coopatrixSetup: INITIAL_SETUP_CONFIG,
+      members: INITIAL_MEMBERS,
+      savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,
+      loans: INITIAL_LOANS,
+      dividendRatePercent: 15,
+      dividendPoolNaira: 4850000,
+      dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
+      payrollMonthLabel: 'November 2026',
+      staffPayroll: INITIAL_STAFF_PAYROLL,
+      agmTitle: '5th Annual General Meeting — Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+      agmDate: '5 December 2026 · 10:00 AM WAT',
+      agmVenue: 'Arewa House Auditorium, Rabah Road, Kaduna & Hybrid Coopatrix E-Voting Portal',
+      agmResolutions: INITIAL_AGM_RESOLUTIONS,
+
+      addOrUpdateEnumeratedCooperative: (coopInput) => {
+        const existing = get().cooperatives.find(
+          (c) =>
+            c.id === coopInput.id ||
+            c.name.toLowerCase().trim() === coopInput.name.toLowerCase().trim()
+        );
+        const totalMembers =
+          Number(coopInput.maleMembers || 0) + Number(coopInput.femaleMembers || 0);
+
+        if (existing) {
+          const updated: KadunaCooperativeRecord = {
+            ...existing,
+            ...coopInput,
+            id: existing.id,
+            enumerationCode: existing.enumerationCode,
+            totalMembers
+          };
+          set((state) => ({
+            cooperatives: state.cooperatives.map((item) =>
+              item.id === existing.id ? updated : item
+            )
+          }));
+          return updated;
+        }
+
+        const nextSeq = get().cooperatives.length + 142;
+        const created: KadunaCooperativeRecord = {
+          ...coopInput,
+          id: coopInput.id ?? `COOP-NG-KD-2026-00${get().cooperatives.length + 1}`,
+          enumerationCode: `ENUM-KD-2026-00${nextSeq}`,
+          registrationNumber:
+            coopInput.registrationNumber || `KD-COOP-2026-00${nextSeq}`,
+          certificateControlNumber:
+            coopInput.certificateControlNumber || `CERT-NG-KD-2026-00${nextSeq}`,
+          totalMembers
+        };
+
+        set((state) => ({
+          cooperatives: [created, ...state.cooperatives]
+        }));
+        return created;
+      },
+
+      importBulkCooperatives: (rows) => {
+        let importedCount = 0;
+        const current = [...get().cooperatives];
+        rows.forEach((row, idx) => {
+          const duplicate = current.some(
+            (c) => c.name.toLowerCase().trim() === row.name.toLowerCase().trim()
+          );
+          if (duplicate) return;
+
+          importedCount += 1;
+          const seq = current.length + 142 + idx;
+          current.unshift({
+            id: `COOP-NG-KD-2026-BULK-${seq}`,
+            enumerationCode: `ENUM-KD-2026-00${seq}`,
+            registrationNumber: `KD-COOP-2026-00${seq}`,
+            certificateControlNumber: `CERT-NG-KD-2026-00${seq}`,
+            name: row.name,
+            cooperativeType: row.cooperativeType,
+            stateId: 'NG-KD',
+            stateName: 'Kaduna State',
+            lgaId: row.lgaId,
+            lgaName: row.lgaName,
+            wardId: row.wardId,
+            wardName: row.wardName,
+            physicalAddress: row.physicalAddress,
+            gpsLatitude: row.gpsLatitude,
+            gpsLongitude: row.gpsLongitude,
+            foundedYear: 2023,
+            maleMembers: row.maleMembers,
+            femaleMembers: row.femaleMembers,
+            youthMembers: Math.round((row.maleMembers + row.femaleMembers) * 0.35),
+            totalMembers: row.maleMembers + row.femaleMembers,
+            shareCapitalNaira: row.shareCapitalNaira,
+            totalSavingsNaira: row.totalSavingsNaira,
+            activeLoanPortfolioNaira: Math.round(row.totalSavingsNaira * 0.62),
+            annualTurnoverNaira: Math.round(row.totalSavingsNaira * 1.45),
+            primaryBankName: row.primaryBankName,
+            accountNumberMasked: `2049${String(100000 + seq).slice(0, 6)}`,
+            captureChannel: 'Bulk Excel/CSV Import',
+            enumeratedByOfficer: 'Kaduna Ministry Bulk Data Import Desk',
+            enumeratedAt: new Date().toISOString(),
+            enumerationStatus: 'Imported via Bulk Upload',
+            registrationStage: 'Submitted — Pending Area Officer Review',
+            trustees: [
+              {
+                id: `TR-BULK-${seq}`,
+                fullName: row.presidentName,
+                role: 'President',
+                phone: row.presidentPhone,
+                gender: 'Male',
+                nationalIdNumber: `591029${seq}`
+              }
+            ]
+          });
+        });
+
+        set({ cooperatives: current });
+        return importedCount;
+      },
+
+      updateRegistrationStage: (cooperativeId, stage, actorName, remarks) => {
+        set((state) => ({
+          cooperatives: state.cooperatives.map((coop) => {
+            if (coop.id !== cooperativeId) return coop;
+            const now = new Date().toISOString();
+            return {
+              ...coop,
+              registrationStage: stage,
+              reviewerRemarks: remarks ?? coop.reviewerRemarks,
+              areaOfficerReviewer:
+                stage === 'Area Officer Endorsed — Pending State Director Approval'
+                  ? actorName || 'Mallam Musa Abdullahi (Area Officer, Kaduna North)'
+                  : coop.areaOfficerReviewer,
+              approvedByOfficer:
+                stage === 'Approved & Certificate Issued'
+                  ? actorName || 'Alhaji Suleiman Abdulkadir (Director of Cooperatives, Kaduna State)'
+                  : coop.approvedByOfficer,
+              certificateIssuedAt:
+                stage === 'Approved & Certificate Issued'
+                  ? now
+                  : coop.certificateIssuedAt
+            };
+          })
+        }));
+      },
+
+      payLevyInvoice: (
+        invoiceId,
+        channel,
+        bankName,
+        tellerNumber,
+        asTellerUploadPendingVerification
+      ) => {
+        set((state) => ({
+          levyInvoices: state.levyInvoices.map((inv) => {
+            if (inv.id !== invoiceId) return inv;
+            const suffix = Math.floor(10000 + Math.random() * 89999);
+            const isPendingTeller =
+              asTellerUploadPendingVerification &&
+              channel === 'Bank Branch Teller Upload';
+            return {
+              ...inv,
+              status: isPendingTeller
+                ? 'Bank Teller Evidence Uploaded'
+                : 'Paid & Verified',
+              paymentChannel: channel,
+              bankName: bankName || inv.bankName || 'First Bank of Nigeria Limited',
+              tellerNumber: tellerNumber || inv.tellerNumber,
+              paymentReference: isPendingTeller
+                ? `TELLER-KD-${suffix}`
+                : `COOPAY-NG-KD-${suffix}`,
+              receiptNumber: isPendingTeller
+                ? inv.receiptNumber
+                : `RCP-KD-2026-${suffix}`,
+              paidAt: new Date().toISOString()
+            };
+          })
+        }));
+      },
+
+      createLevyInvoice: (payload) => {
+        const coop =
+          get().cooperatives.find((c) => c.id === payload.cooperativeId) ||
+          get().cooperatives[0];
+        const seq = 8900 + get().levyInvoices.length + 1;
+        const created: KadunaLevyInvoice = {
+          id: `INV-KD-2026-00${get().levyInvoices.length + 1}`,
+          invoiceNumber: `CP-KD-2026-${seq}`,
+          cooperativeId: coop.id,
+          cooperativeName: coop.name,
+          lgaId: coop.lgaId,
+          lgaName: coop.lgaName,
+          feeCategory: payload.feeCategory,
+          amountNaira: payload.amountNaira,
+          status: 'Pending Payment',
+          issuedAt: new Date().toISOString()
+        };
+        set((state) => ({
+          levyInvoices: [created, ...state.levyInvoices]
+        }));
+        return created;
+      },
+
+      verifyTellerInvoice: (invoiceId) => {
+        set((state) => ({
+          levyInvoices: state.levyInvoices.map((inv) => {
+            if (inv.id !== invoiceId) return inv;
+            const suffix = Math.floor(10000 + Math.random() * 89999);
+            return {
+              ...inv,
+              status: 'Paid & Verified',
+              receiptNumber: inv.receiptNumber || `RCP-KD-2026-${suffix}`,
+              paidAt: inv.paidAt || new Date().toISOString()
+            };
+          })
+        }));
+      },
+
+      updateAccountSubmissionStatus: (submissionId, status, reviewer, remarks) => {
+        set((state) => ({
+          accountSubmissions: state.accountSubmissions.map((item) =>
+            item.id === submissionId
+              ? {
+                  ...item,
+                  status,
+                  regulatorReviewer: reviewer,
+                  regulatorRemarks: remarks
+                }
+              : item
+          )
+        }));
+      },
+
+      submitAnnualReturnFromCoopatrix: (payload) => {
+        const golden =
+          get().cooperatives.find((c) => c.id === get().goldenCooperativeId) ||
+          get().cooperatives[0];
+
+        const existingIndex = get().accountSubmissions.findIndex(
+          (s) =>
+            s.cooperativeId === golden.id &&
+            s.financialYear === payload.financialYear
+        );
+
+        const record: KadunaAccountSubmission = {
+          id:
+            existingIndex >= 0
+              ? get().accountSubmissions[existingIndex].id
+              : `AS-KD-2026-00${get().accountSubmissions.length + 1}`,
+          submissionRef: `RET-KD-2026-00${142 + get().accountSubmissions.length}`,
+          cooperativeId: golden.id,
+          cooperativeName: golden.name,
+          lgaId: golden.lgaId,
+          lgaName: golden.lgaName,
+          wardName: golden.wardName,
+          financialYear: payload.financialYear,
+          totalRevenueNaira: payload.totalRevenueNaira,
+          netSurplusNaira: payload.netSurplusNaira,
+          totalAssetsNaira: payload.totalAssetsNaira,
+          memberSavingsNaira: payload.memberSavingsNaira,
+          loanPortfolioNaira: payload.loanPortfolioNaira,
+          externalAuditorFirm: payload.externalAuditorFirm,
+          submittedBy: payload.submittedBy,
+          submittedAt: new Date().toISOString(),
+          status: 'Submitted',
+          regulatorReviewer: 'Awaiting Kaduna State Cooperative Audit Desk',
+          regulatorRemarks:
+            'Transmitted directly from Coopatrix Audited Trial Balance & Surplus Appropriation Engine.',
+          sourceChannel: 'Coopatrix Direct Financial Transmission'
+        };
+
+        set((state) => {
+          if (existingIndex >= 0) {
+            const copy = [...state.accountSubmissions];
+            copy[existingIndex] = record;
+            return { accountSubmissions: copy };
+          }
+          return { accountSubmissions: [record, ...state.accountSubmissions] };
+        });
+
+        return record;
+      },
+
+      updateCoopatrixSetup: (patch) => {
+        set((state) => ({
+          coopatrixSetup: {
+            ...state.coopatrixSetup,
+            ...patch,
+            lastConfiguredAt: new Date().toISOString()
+          }
+        }));
+      },
+
+      addMember: (memberInput) => {
+        const nextNum = get().members.length + 1;
+        const created: KadunaCooperativeMember = {
+          ...memberInput,
+          id: `MEM-KD-00${nextNum}`,
+          memberNumber: `ZSM-2026-00${nextNum}`,
+          joinedDate: new Date().toISOString().slice(0, 10),
+          regularSavingsBalanceNaira: memberInput.shareCapitalNaira,
+          targetSavingsBalanceNaira: 50000,
+          activeLoanBalanceNaira: 0
+        };
+
+        set((state) => {
+          const nextMembers = [created, ...state.members];
+          return {
+            members: nextMembers,
+            dividendAllocations: buildInitialDividendAllocations(
+              nextMembers,
+              state.dividendRatePercent
+            ),
+            cooperatives: state.cooperatives.map((coop) =>
+              coop.id === state.goldenCooperativeId
+                ? {
+                    ...coop,
+                    maleMembers:
+                      created.gender === 'Male'
+                        ? coop.maleMembers + 1
+                        : coop.maleMembers,
+                    femaleMembers:
+                      created.gender === 'Female'
+                        ? coop.femaleMembers + 1
+                        : coop.femaleMembers,
+                    totalMembers: coop.totalMembers + 1,
+                    shareCapitalNaira:
+                      coop.shareCapitalNaira + created.shareCapitalNaira
+                  }
+                : coop
+            )
+          };
+        });
+        return created;
+      },
+
+      postSavingsDeposit: (payload) => {
+        const member =
+          get().members.find((m) => m.id === payload.memberId) || get().members[0];
+        const isTarget = payload.accountType.includes('Target');
+        const newRunningBalance =
+          (isTarget
+            ? member.targetSavingsBalanceNaira
+            : member.regularSavingsBalanceNaira) + payload.amountNaira;
+
+        const tx: KadunaSavingsTransaction = {
+          id: `SAV-TX-00${get().savingsTransactions.length + 1}`,
+          reference: `DEP-KD-2026-${9015 + get().savingsTransactions.length + 1}`,
+          memberId: member.id,
+          memberName: member.fullName,
+          memberNumber: member.memberNumber,
+          accountType: payload.accountType,
+          transactionType: 'Deposit',
+          channel: payload.channel,
+          amountNaira: payload.amountNaira,
+          runningBalanceNaira: newRunningBalance,
+          narration: payload.narration,
+          postedBy: payload.postedBy,
+          postedAt: new Date().toISOString()
+        };
+
+        set((state) => ({
+          savingsTransactions: [tx, ...state.savingsTransactions],
+          members: state.members.map((m) =>
+            m.id === member.id
+              ? {
+                  ...m,
+                  targetSavingsBalanceNaira: isTarget
+                    ? newRunningBalance
+                    : m.targetSavingsBalanceNaira,
+                  regularSavingsBalanceNaira: !isTarget
+                    ? newRunningBalance
+                    : m.regularSavingsBalanceNaira
+                }
+              : m
+          ),
+          cooperatives: state.cooperatives.map((coop) =>
+            coop.id === state.goldenCooperativeId
+              ? {
+                  ...coop,
+                  totalSavingsNaira: coop.totalSavingsNaira + payload.amountNaira
+                }
+              : coop
+          )
+        }));
+
+        return tx;
+      },
+
+      applyForLoan: (payload) => {
+        const member =
+          get().members.find((m) => m.id === payload.memberId) || get().members[0];
+        const totalInterestNaira = Math.round(
+          payload.principalAmountNaira *
+            (payload.annualInterestRatePercent / 100) *
+            (payload.tenorMonths / 12)
+        );
+        const totalRepayableNaira = payload.principalAmountNaira + totalInterestNaira;
+        const monthlyPrincipal = Math.round(
+          payload.principalAmountNaira / payload.tenorMonths
+        );
+        const monthlyInterest = Math.round(
+          totalInterestNaira / payload.tenorMonths
+        );
+
+        const schedule: KadunaLoanScheduleRow[] = Array.from(
+          { length: payload.tenorMonths },
+          (_, index) => ({
+            installmentNumber: index + 1,
+            dueDate: `2027-0${Math.min(9, index + 1)}-15`,
+            principalNaira: monthlyPrincipal,
+            interestNaira: monthlyInterest,
+            totalInstallmentNaira: monthlyPrincipal + monthlyInterest,
+            status: index === 0 ? 'Due Next' : 'Upcoming'
+          })
+        );
+
+        const created: KadunaLoanRecord = {
+          id: `LN-KD-2026-00${get().loans.length + 1}`,
+          loanNumber: `ZSM-LN-2026-0${43 + get().loans.length + 1}`,
+          memberId: member.id,
+          memberName: member.fullName,
+          memberNumber: member.memberNumber,
+          productName: payload.productName,
+          purpose: payload.purpose,
+          principalAmountNaira: payload.principalAmountNaira,
+          annualInterestRatePercent: payload.annualInterestRatePercent,
+          tenorMonths: payload.tenorMonths,
+          totalInterestNaira,
+          totalRepayableNaira,
+          amountPaidNaira: 0,
+          outstandingBalanceNaira: totalRepayableNaira,
+          status: 'Submitted — Pending Credit Committee',
+          guarantorOneName: payload.guarantorOneName,
+          guarantorTwoName: payload.guarantorTwoName,
+          appliedAt: new Date().toISOString(),
+          schedule
+        };
+
+        set((state) => ({
+          loans: [created, ...state.loans]
+        }));
+
+        return created;
+      },
+
+      advanceLoanStatus: (loanId, nextStatus) => {
+        set((state) => ({
+          loans: state.loans.map((loan) =>
+            loan.id === loanId
+              ? {
+                  ...loan,
+                  status: nextStatus,
+                  approvedAt:
+                    nextStatus === 'Approved by Credit Committee'
+                      ? new Date().toISOString()
+                      : loan.approvedAt,
+                  disbursedAt:
+                    nextStatus === 'Disbursed & Active'
+                      ? new Date().toISOString()
+                      : loan.disbursedAt
+                }
+              : loan
+          )
+        }));
+      },
+
+      postLoanRepayment: (loanId, installmentNumber) => {
+        set((state) => ({
+          loans: state.loans.map((loan) => {
+            if (loan.id !== loanId) return loan;
+            let newlyPaidAmount = 0;
+            const nextSchedule = loan.schedule.map((row) => {
+              if (row.installmentNumber === installmentNumber && row.status !== 'Paid') {
+                newlyPaidAmount = row.totalInstallmentNaira;
+                return {
+                  ...row,
+                  status: 'Paid' as const,
+                  paidAt: new Date().toISOString(),
+                  receiptRef: `LRP-KD-2026-${Math.floor(200 + Math.random() * 700)}`
+                };
+              }
+              return row;
+            });
+
+            const firstUnpaidIndex = nextSchedule.findIndex((r) => r.status !== 'Paid');
+            const normalizedSchedule = nextSchedule.map((row, idx) => {
+              if (row.status === 'Paid') return row;
+              return {
+                ...row,
+                status: idx === firstUnpaidIndex ? ('Due Next' as const) : ('Upcoming' as const)
+              };
+            });
+
+            const amountPaidNaira = loan.amountPaidNaira + newlyPaidAmount;
+            const outstandingBalanceNaira = Math.max(
+              0,
+              loan.totalRepayableNaira - amountPaidNaira
+            );
+
+            return {
+              ...loan,
+              amountPaidNaira,
+              outstandingBalanceNaira,
+              status:
+                outstandingBalanceNaira === 0 ? 'Fully Repaid' : loan.status,
+              schedule: normalizedSchedule
+            };
+          })
+        }));
+      },
+
+      runYearEndDividend: (ratePercent, defaultPayoutOption) => {
+        set((state) => ({
+          dividendRatePercent: ratePercent,
+          dividendAllocations: state.members.map((member, index) => {
+            const grossDividendNaira = Math.round(
+              (member.shareCapitalNaira * ratePercent) / 100
+            );
+            const patronageRebateNaira = Math.round(
+              member.regularSavingsBalanceNaira * 0.05
+            );
+            const existing = state.dividendAllocations.find(
+              (a) => a.memberId === member.id
+            );
+            const fallbackOptions: Array<KadunaDividendAllocation['payoutOption']> = [
+              'Credit to Savings Account',
+              'Cash / Bank Payout',
+              'Convert to Additional Shares'
+            ];
+            return {
+              memberId: member.id,
+              memberNumber: member.memberNumber,
+              memberName: member.fullName,
+              sharesHeld: member.sharesSubscribedCount,
+              shareCapitalNaira: member.shareCapitalNaira,
+              SavingsBalanceNaira: member.regularSavingsBalanceNaira,
+              grossDividendNaira,
+              patronageRebateNaira,
+              totalPayoutNaira: grossDividendNaira + patronageRebateNaira,
+              payoutOption:
+                defaultPayoutOption ||
+                existing?.payoutOption ||
+                fallbackOptions[index % fallbackOptions.length],
+              postedStatus: 'Calculated'
+            };
+          })
+        }));
+      },
+
+      updateMemberDividendOption: (memberId, payoutOption) => {
+        set((state) => ({
+          dividendAllocations: state.dividendAllocations.map((item) =>
+            item.memberId === memberId ? { ...item, payoutOption } : item
+          )
+        }));
+      },
+
+      disburseDividends: () => {
+        set((state) => ({
+          dividendAllocations: state.dividendAllocations.map((item) => ({
+            ...item,
+            postedStatus: 'Disbursed & Posted'
+          })),
+          members: state.members.map((member) => {
+            const alloc = state.dividendAllocations.find(
+              (a) => a.memberId === member.id
+            );
+            if (!alloc || alloc.postedStatus === 'Disbursed & Posted') return member;
+            if (alloc.payoutOption === 'Credit to Savings Account') {
+              return {
+                ...member,
+                regularSavingsBalanceNaira:
+                  member.regularSavingsBalanceNaira + alloc.totalPayoutNaira
+              };
+            }
+            if (alloc.payoutOption === 'Convert to Additional Shares') {
+              const addedShares = Math.floor(
+                alloc.totalPayoutNaira /
+                  state.coopatrixSetup.ordinaryShareParValueNaira
+              );
+              return {
+                ...member,
+                sharesSubscribedCount: member.sharesSubscribedCount + addedShares,
+                shareCapitalNaira: member.shareCapitalNaira + alloc.totalPayoutNaira
+              };
+            }
+            return member;
+          })
+        }));
+      },
+
+      runMonthlyPayroll: (monthLabel) => {
+        set((state) => ({
+          payrollMonthLabel: monthLabel,
+          staffPayroll: state.staffPayroll.map((s) => ({
+            ...s,
+            paymentStatus: 'Processed & Paid'
+          }))
+        }));
+      },
+
+      castAgmVote: (resolutionId, choice) => {
+        set((state) => ({
+          agmResolutions: state.agmResolutions.map((res) => {
+            if (res.id !== resolutionId) return res;
+            const prev = res.userCastChoice;
+            let yesVotes = res.yesVotes - (prev === 'Yes' ? 1 : 0);
+            let noVotes = res.noVotes - (prev === 'No' ? 1 : 0);
+            let abstainVotes = res.abstainVotes - (prev === 'Abstain' ? 1 : 0);
+
+            if (choice === 'Yes') yesVotes += 1;
+            if (choice === 'No') noVotes += 1;
+            if (choice === 'Abstain') abstainVotes += 1;
+
+            return {
+              ...res,
+              yesVotes,
+              noVotes,
+              abstainVotes,
+              userCastChoice: choice
+            };
+          })
+        }));
+      },
+
+      resetKadunaDemo: () => {
+        set({
+          cooperatives: INITIAL_COOPERATIVES,
+          levyInvoices: INITIAL_LEVY_INVOICES,
+          accountSubmissions: INITIAL_ACCOUNT_SUBMISSIONS,
+          coopatrixSetup: INITIAL_SETUP_CONFIG,
+          members: INITIAL_MEMBERS,
+          savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,
+          loans: INITIAL_LOANS,
+          dividendRatePercent: 15,
+          dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
+          payrollMonthLabel: 'November 2026',
+          staffPayroll: INITIAL_STAFF_PAYROLL,
+          agmResolutions: INITIAL_AGM_RESOLUTIONS
+        });
+      }
+    }));

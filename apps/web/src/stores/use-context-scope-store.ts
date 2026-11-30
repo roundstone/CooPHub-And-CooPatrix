@@ -142,6 +142,16 @@ export const SEED_COUNTRIES: CountryConfig[] = [
 
 export const SEED_STATES_OR_REGIONS: StateOrRegionUnit[] = [
   {
+    id: 'NG-KD',
+    countryId: 'NG',
+    code: 'KD',
+    name: 'Kaduna State',
+    namedMinistry: 'Kaduna State Ministry of Agriculture — Directorate of Cooperatives',
+    directorName: 'Alhaji Suleiman Abdulkadir',
+    directorPhone: '+234 803 701 4400',
+    inductionCourseLocation: 'Kaduna State Cooperative Institute, Tudun Wada / Zaria',
+  },
+  {
     id: 'NG-LA',
     countryId: 'NG',
     code: 'LA',
@@ -195,6 +205,97 @@ export const SEED_STATES_OR_REGIONS: StateOrRegionUnit[] = [
 ];
 
 export const SEED_AREA_OFFICES: AreaOfficeAndLga[] = [
+  {
+    id: 'NG-KD-NORTH',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'KDN',
+    name: 'Kaduna North LGA',
+    areaOfficeName: 'Kaduna North Area Cooperative Office (Independence Way)',
+    areaOfficePhone: '+234 803 701 4410',
+    caoOfficerName: 'Mallam Musa Abdullahi',
+    caoOfficerEmail: 'cao.kadunanorth@kadunacoops.gov.ng',
+    apexOfficerName: 'Hajiya Zainab Lawal',
+    apexOfficerEmail: 'kadunanorth@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-SOUTH',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'KDS',
+    name: 'Kaduna South LGA',
+    areaOfficeName: 'Kaduna South Area Cooperative Office (Kakuri / Barnawa)',
+    areaOfficePhone: '+234 803 701 4412',
+    caoOfficerName: 'Mr. Yohanna Danjuma',
+    caoOfficerEmail: 'cao.kadunasouth@kadunacoops.gov.ng',
+    apexOfficerName: 'Alhaji Bashir Shehu',
+    apexOfficerEmail: 'kadunasouth@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-CHIKUN',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'CHK',
+    name: 'Chikun LGA',
+    areaOfficeName: 'Chikun Area Cooperative Office (Sabon Tasha / Kujama)',
+    areaOfficePhone: '+234 803 701 4415',
+    caoOfficerName: 'Mrs. Grace Auta',
+    caoOfficerEmail: 'cao.chikun@kadunacoops.gov.ng',
+    apexOfficerName: 'Mr. Bulus Yakubu',
+    apexOfficerEmail: 'chikun@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-ZARIA',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'ZAR',
+    name: 'Zaria LGA',
+    areaOfficeName: 'Zaria Zonal Cooperative Office (Tudun Wada Zaria)',
+    areaOfficePhone: '+234 803 701 4420',
+    caoOfficerName: 'Alhaji Nuhu Bamalli',
+    caoOfficerEmail: 'cao.zaria@kadunacoops.gov.ng',
+    apexOfficerName: 'Mallam Idris Aliyu',
+    apexOfficerEmail: 'zaria@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-SABON',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'SBG',
+    name: 'Sabon Gari LGA',
+    areaOfficeName: 'Sabon Gari Area Cooperative Office (Samaru /PZ)',
+    areaOfficePhone: '+234 803 701 4425',
+    caoOfficerName: 'Dr. Halima Sani',
+    caoOfficerEmail: 'cao.sabongari@kadunacoops.gov.ng',
+    apexOfficerName: 'Alhaji Garba Mohammed',
+    apexOfficerEmail: 'sabongari@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-IGABI',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'IGB',
+    name: 'Igabi LGA',
+    areaOfficeName: 'Igabi Agro-Cooperative Area Office (Rigachikun / Turunku)',
+    areaOfficePhone: '+234 803 701 4430',
+    caoOfficerName: 'Mallam Salisu Bello',
+    caoOfficerEmail: 'cao.igabi@kadunacoops.gov.ng',
+    apexOfficerName: 'Hajiya Fatima Usman',
+    apexOfficerEmail: 'igabi@kadcofed.coop.ng',
+  },
+  {
+    id: 'NG-KD-JEMAA',
+    stateId: 'NG-KD',
+    countryId: 'NG',
+    code: 'JMA',
+    name: 'Jema’a LGA (Kafanchan)',
+    areaOfficeName: 'Kafanchan Southern Zonal Cooperative Office',
+    areaOfficePhone: '+234 803 701 4435',
+    caoOfficerName: 'Mr. Luka Bonnet',
+    caoOfficerEmail: 'cao.jemaa@kadunacoops.gov.ng',
+    apexOfficerName: 'Mrs. Esther Gaiya',
+    apexOfficerEmail: 'jemaa@kadcofed.coop.ng',
+  },
   {
     id: 'NG-LA-IKEJA',
     stateId: 'NG-LA',
@@ -281,6 +382,7 @@ export interface ContextScopeState {
   setActiveCountry: (countryId: string) => void;
   setActiveState: (stateId?: string) => void;
   setActiveLga: (lgaId?: string) => void;
+  setGeographyScope: (scope: { stateId?: string; lgaId?: string }) => void;
   setActiveCooperativeType: (
     type: CooperativeTypeCode,
     hierarchy?: CooperativeHierarchyLevel,
@@ -291,10 +393,10 @@ export interface ContextScopeState {
 export const useContextScopeStore = create<ContextScopeState>((set) => ({
   activePlatform: 'coophub',
   activeCountry: SEED_COUNTRIES[0],
-  activeStateId: 'NG-LA',
-  activeLgaId: 'NG-LA-IKEJA',
-  activeCooperativeId: 'COOP-NG-LA-0001',
-  activeCooperativeName: 'Unity Staff Multipurpose & SACCO Society Ltd',
+  activeStateId: 'NG-KD',
+  activeLgaId: 'NG-KD-NORTH',
+  activeCooperativeId: 'COOP-NG-KD-2026-0001',
+  activeCooperativeName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
   activeCooperativeHierarchy: 'PRIMARY',
   activeCooperativeType: 'MULTIPURPOSE',
   activeBranchId: 'BR-HO-01',
@@ -323,6 +425,12 @@ export const useContextScopeStore = create<ContextScopeState>((set) => ({
     }),
 
   setActiveLga: (lgaId) => set({ activeLgaId: lgaId }),
+
+  setGeographyScope: ({ stateId, lgaId }) =>
+    set((state) => ({
+      activeStateId: stateId !== undefined ? stateId : state.activeStateId,
+      activeLgaId: lgaId !== undefined ? lgaId : state.activeLgaId,
+    })),
 
   setActiveCooperativeType: (type, hierarchy) =>
     set((state) => ({

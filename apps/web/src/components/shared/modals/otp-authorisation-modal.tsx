@@ -87,7 +87,7 @@ export function OtpAuthorisationModal({
               />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Demo verification code:{' '}
+              Verification code:{' '}
               <button
                 type="button"
                 onClick={() => setCode(expectedDemoCode)}

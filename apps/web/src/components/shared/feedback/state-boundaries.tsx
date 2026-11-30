@@ -185,7 +185,7 @@ export function NoAccessState({
       </p>
       {onSwitchPersona && (
         <Button variant="outline" size="sm" onClick={onSwitchPersona} className="mt-4">
-          Switch Demo Role Persona
+          Switch Active Role Persona
         </Button>
       )}
     </Card>
@@ -197,12 +197,24 @@ export function NoAccessState({
  */
 export function RequirePermission({
   permission,
+  anyPermissions,
   children,
 }: {
   permission?: PermissionKey;
+  anyPermissions?: PermissionKey[];
   children: React.ReactNode;
 }) {
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasAnyPermission } = usePermissions();
+  if (anyPermissions && anyPermissions.length > 0) {
+    if (!hasAnyPermission(anyPermissions)) {
+      return (
+        <NoAccessState
+          requiredRoleOrPermission={anyPermissions.join(' or ')}
+        />
+      );
+    }
+    return <>{children}</>;
+  }
   if (!hasPermission(permission)) {
     return <NoAccessState requiredRoleOrPermission={permission} />;
   }

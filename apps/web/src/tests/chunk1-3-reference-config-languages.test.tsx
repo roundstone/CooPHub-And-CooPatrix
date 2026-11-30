@@ -66,7 +66,7 @@ describe('Chunk 1.3 — Reference Data, Configurable Thresholds & 7-Language Stu
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText(/Ikeja Cooperative Area Office/i),
+      screen.getByText(/Kaduna North Area Cooperative Office/i),
     ).toBeInTheDocument();
 
     // Inspect all 38 Nigerian Registration Units
