@@ -2,8 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // Separate production build artifacts from the live `next dev` cache so `next build` never corrupts a running dev server
-  distDir: process.env.NODE_ENV === 'production' ? '.next-build' : '.next',
+  // Always output to standard `.next` on Vercel and production builds unless overridden via NEXT_DIST_DIR
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   experimental: {
     optimizePackageImports: [
       'lucide-react',
