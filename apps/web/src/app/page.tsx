@@ -1,10 +1,5 @@
-import { AppShell } from '@/components/layout/app-shell';
-import { HomeDashboardScreen } from '@/features/shared-admin/components/home-dashboard-screen';
+import { redirect } from 'next/navigation';
 
 export default function RootEntryPage() {
-  return (
-    <AppShell>
-      <HomeDashboardScreen />
-    </AppShell>
-  );
+  redirect('/login');
 }
