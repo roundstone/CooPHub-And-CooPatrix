@@ -292,6 +292,11 @@ export function SaccoSavingsScreen() {
                   Print Deposit Receipt
                 </Button>
               )}
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/sacco/operations">
+                  Stop Orders &amp; Aging
+                </Link>
+              </Button>
               <Button asChild size="sm">
                 <Link href="/coopatrix/sacco/loans">
                   <CreditCard className="me-1.5 h-4 w-4" />

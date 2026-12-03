@@ -223,6 +223,12 @@ export function SaccoLoansScreen() {
   const [guarantorTwo, setGuarantorTwo] = React.useState<string>(
     `${members[2]?.fullName ?? 'Mr. Yohanna Auta'} (${members[2]?.memberNumber ?? 'ZSM-2026-003'})`,
   );
+  const [compulsoryInsuranceLocked, setCompulsoryInsuranceLocked] =
+    React.useState(true);
+  const [insuranceRatePercent, setInsuranceRatePercent] = React.useState(1.5);
+  const [insuranceProvider, setInsuranceProvider] = React.useState(
+    'CoopShield Credit-Life Mutual',
+  );
 
   const applicantMember = React.useMemo(
     () => members.find((m) => m.id === applicantMemberId) || members[0],
@@ -392,6 +398,11 @@ export function SaccoLoansScreen() {
                 </Button>
               )}
               <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/sacco/operations">
+                  Stop Orders &amp; Aging
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/coopatrix/sacco">
                   <ArrowLeft className="me-1.5 h-4 w-4" />
                   Savings & Deposits
@@ -551,6 +562,68 @@ export function SaccoLoansScreen() {
                   className="h-9 bg-card text-xs"
                   required
                 />
+              </div>
+
+              <div className="sm:col-span-3 grid grid-cols-1 gap-4 rounded-xl border border-border/70 bg-card p-4 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="loan-ins-provider"
+                    className="mb-1 block text-xs font-semibold text-foreground"
+                  >
+                    Credit-Life Insurance Underwriter
+                  </label>
+                  <Input
+                    id="loan-ins-provider"
+                    value={insuranceProvider}
+                    onChange={(e) => setInsuranceProvider(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="loan-ins-rate"
+                    className="mb-1 block text-xs font-semibold text-foreground"
+                  >
+                    Insurance Premium (%){' '}
+                    {compulsoryInsuranceLocked ? '(Regulator Compulsory)' : ''}
+                  </label>
+                  <Input
+                    id="loan-ins-rate"
+                    type="number"
+                    step="0.1"
+                    disabled={compulsoryInsuranceLocked}
+                    value={insuranceRatePercent}
+                    onChange={(e) =>
+                      setInsuranceRatePercent(Number(e.target.value))
+                    }
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+                <div className="flex flex-col justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">
+                    Computed Premium:{' '}
+                    <span className="font-mono text-primary">
+                      {formatCurrency(
+                        Math.round(
+                          principalAmount * (insuranceRatePercent / 100),
+                        ),
+                        activeCountry.currencySymbol,
+                      )}
+                    </span>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setCompulsoryInsuranceLocked((prev) => !prev)
+                    }
+                  >
+                    {compulsoryInsuranceLocked
+                      ? 'Unlock Compulsory Insurance'
+                      : 'Lock Compulsory Insurance'}
+                  </Button>
+                </div>
               </div>
 
               <div>

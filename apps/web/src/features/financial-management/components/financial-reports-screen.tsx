@@ -207,6 +207,11 @@ export function FinancialReportsScreen() {
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/finance/operations">
+                  Assets, Procurement &amp; Treasury
+                </Link>
+              </Button>
               <Button
                 type="button"
                 variant="outline"

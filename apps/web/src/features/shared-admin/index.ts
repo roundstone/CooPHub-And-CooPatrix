@@ -27,3 +27,4 @@ export * from './components/configurable-values-screen';
 export * from './components/report-builder-screen';
 export * from './components/third-party-sandbox-screen';
 export * from './components/help-centre-screen';
+export * from './components/offline-sync-screen';

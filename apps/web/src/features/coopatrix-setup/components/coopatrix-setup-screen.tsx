@@ -248,6 +248,11 @@ export function CoopatrixSetupScreen() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/setup/branches">
+                  Branches &amp; Maker-Checker
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/coopatrix/membership">
                   <Users className="me-1.5 h-4 w-4 text-primary" />
                   Proceed to Membership Registry →

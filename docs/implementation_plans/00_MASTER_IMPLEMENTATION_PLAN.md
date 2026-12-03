@@ -149,34 +149,34 @@ No chunk may be marked `[x] Done` until all 7 criteria are verified:
 | **1** | `1.1` | Auth, Application Shell, Switchers, Home & Notifications | `SH-01` – `SH-05` | `[x] Done` |
 | **1** | `1.2` | Users, Maker-Checker, Roles/Permissions & Audit Trail | `SH-06` – `SH-09` | `[x] Done` |
 | **1** | `1.3` | Countries, Geographies (States/LGAs/Wards), Banks, Configs, i18n Editor | `SH-10` – `SH-14` | `[x] Done` |
-| **1** | `1.4` | Help Centre & Dynamic Multi-Parameter Report/Query Builder | `SH-15` – `SH-19` | `[ ] Pending` |
-| **2** | `2.1` | Dynamic Questionnaire Builder, Distribution & Online Form | `EN-04`, `EN-09`, `EN-10` | `[ ] Pending` |
-| **2** | `2.2` | Enumeration Dashboard, Electronic Register & 5-Step Import Wizard | `EN-01` – `EN-03`, `EN-11` | `[ ] Pending` |
-| **2** | `2.3` | 4-Channel Inbox, Side-by-Side OCR Review, Duplicates & DB Freeze | `EN-05` – `EN-08`, `EN-12` – `EN-14` | `[ ] Pending` |
-| **2** | `2.4` | Certification Dashboard, Templates, Bulk Re-Issue & Public Verification | `CE-01` – `CE-07` | `[ ] Pending` |
-| **3** | `3.1` | CoopReg Public Applicant Sign-up, Step Checklist & Fee Linkage | `RG-01` – `RG-07` | `[ ] Pending` |
-| **3** | `3.2` | CAO & State Director Application Review Workflow & State Step Config | `RG-08` – `RG-13` | `[ ] Pending` |
-| **3** | `3.3` | 9-Step Statutory De-registration, OTP Auth & Notice Issuance | `RG-14` – `RG-18` | `[ ] Pending` |
-| **4** | `4.1` | CooPay Prescribed Levies, Wallet, Paystack/Bank & Evidence Verification | `CP-01` – `CP-09` | `[ ] Pending` |
-| **4** | `4.2` | Disbursement Setup, Rating Eligibility, Phased Payouts & A2 Biodata Upload | `CP-10` – `CP-15` | `[ ] Pending` |
-| **4** | `4.3` | Control Numbers, Escrow Monitor, Repayments & CooPay Analytics | `CP-16` – `CP-22` | `[ ] Pending` |
-| **5** | `5.1` | Audited Annual Account Submission, TAT Countdown & Director Escalation | `AS-01` – `AS-08` | `[ ] Pending` |
-| **5** | `5.2` | Governance Dashboard, Policy Broadcasts, Infractions & Weekly Ageing | `GV-01` – `GV-07` | `[ ] Pending` |
-| **6** | `6.1` | Coopatrix Setup, 4-Tier Hierarchy, Maker-Checker Branches & Units | `CS-01` – `CS-10` | `[ ] Pending` |
-| **6** | `6.2` | Membership Register, Application Assessment, Letters & Auto-Numbering | `MB-01` – `MB-07` | `[ ] Pending` |
-| **6** | `6.3` | Digital Passbook, Teller Barcode Lookup, Exit/Nominee & Day-1 Dividends/Shares | `MB-08` – `MB-14`, `GS-01` – `GS-04` | `[ ] Pending` |
-| **7** | `7.1` | SACCO Savings Products, 1:1 Ratio Teller Posting & Passbook Reconciliation | `SC-01` – `SC-09` | `[ ] Pending` |
-| **7** | `7.2` | Institutional Stop Orders & Employer Deduction Upload/Allocation | `SC-10` – `SC-12` | `[ ] Pending` |
-| **7** | `7.3` | SACCO Loan Eligibility, Credit Committee/Manager Decisions & Disbursement | `SC-13` – `SC-19` | `[ ] Pending` |
-| **7** | `7.4` | Credit Life Insurance Events, Funeral Scheme Claims & 29 SACCO Reports | `SC-20` – `SC-24` | `[ ] Pending` |
-| **8** | `8.1` | Finance Dashboard, 7-Dimension Chart of Accounts, Currencies & Period Close | `FM-01` – `FM-04` | `[ ] Pending` |
-| **8** | `8.2` | Fixed Assets, Procurement Quote Comparison & Warehouse/Stores GRN | `FM-05` – `FM-13` | `[ ] Pending` |
-| **8** | `8.3` | AP/AR Electronic Matching, GL Journals, Imprest, Cheques, Budgets & IFRS Reports | `FM-14` – `FM-22` | `[ ] Pending` |
-| **9** | `9.1` | HR Dashboard, 10-Tab Staff Record & 15 Standardized HR Process Workbenches | `HR-01` – `HR-18` | `[ ] Pending` |
-| **9** | `9.2` | Payroll Run Engine, Instant Payslips, Statutory Deductions, Staff Loans & Reports | `HR-19` – `HR-24` | `[ ] Pending` |
-| **10** | `10.1` | Hire Purchase, Online AGM & Live E-Voting, Insurance Cooperatives | `GS-05` – `GS-07`, `IC-01` | `[ ] Pending` |
-| **10** | `10.2` | Cooperators' Mart Hub, Vendor Approvals & CooPHuB Loan On-Lending Bridge | `MH-01` – `MH-04`, `IN-01` – `IN-02` | `[ ] Pending` |
-| **11** | `11.1` | Produce Marketing, Arts & Crafts, Poultry, Hatchery, Small Stock & Piggery | `NF-01` – `NF-06`, `NF-17` – `NF-19` | `[ ] Pending` |
-| **11** | `11.2` | Livestock Marketing (Meat Commission Quotas, Ear-Tagging, AMCU, Quarantine, LPF) | `NF-07` – `NF-16` | `[ ] Pending` |
-| **11** | `11.3` | Dairy Collection/Plant, Supermarket POS/Till Reconciliation & Consultancy | `NF-20` – `NF-35` | `[ ] Pending` |
-| **12** | `12.1` | Offline PWA Sync Hardening, RTL Audit, Accessibility & Playwright E2E Suite | All Modules | `[ ] Pending` |
+| **1** | `1.4` | Help Centre & Dynamic Multi-Parameter Report/Query Builder | `SH-15` – `SH-19` | `[x] Done` |
+| **2** | `2.1` | Dynamic Questionnaire Builder, Distribution & Online Form | `EN-04`, `EN-09`, `EN-10` | `[x] Done` |
+| **2** | `2.2` | Enumeration Dashboard, Electronic Register & 5-Step Import Wizard | `EN-01` – `EN-03`, `EN-11` | `[x] Done` |
+| **2** | `2.3` | 4-Channel Inbox, Side-by-Side OCR Review, Duplicates & DB Freeze | `EN-05` – `EN-08`, `EN-12` – `EN-14` | `[x] Done` |
+| **2** | `2.4` | Certification Dashboard, Templates, Bulk Re-Issue & Public Verification | `CE-01` – `CE-07` | `[x] Done` |
+| **3** | `3.1` | CoopReg Public Applicant Sign-up, Step Checklist & Fee Linkage | `RG-01` – `RG-07` | `[x] Done` |
+| **3** | `3.2` | CAO & State Director Application Review Workflow & State Step Config | `RG-08` – `RG-13` | `[x] Done` |
+| **3** | `3.3` | 9-Step Statutory De-registration, OTP Auth & Notice Issuance | `RG-14` – `RG-18` | `[x] Done` |
+| **4** | `4.1` | CooPay Prescribed Levies, Wallet, Paystack/Bank & Evidence Verification | `CP-01` – `CP-09` | `[x] Done` |
+| **4** | `4.2` | Disbursement Setup, Rating Eligibility, Phased Payouts & A2 Biodata Upload | `CP-10` – `CP-15` | `[x] Done` |
+| **4** | `4.3` | Control Numbers, Escrow Monitor, Repayments & CooPay Analytics | `CP-16` – `CP-22` | `[x] Done` |
+| **5** | `5.1` | Audited Annual Account Submission, TAT Countdown & Director Escalation | `AS-01` – `AS-08` | `[x] Done` |
+| **5** | `5.2` | Governance Dashboard, Policy Broadcasts, Infractions & Weekly Ageing | `GV-01` – `GV-07` | `[x] Done` |
+| **6** | `6.1` | Coopatrix Setup, 4-Tier Hierarchy, Maker-Checker Branches & Units | `CS-01` – `CS-10` | `[x] Done` |
+| **6** | `6.2` | Membership Register, Application Assessment, Letters & Auto-Numbering | `MB-01` – `MB-07` | `[x] Done` |
+| **6** | `6.3` | Digital Passbook, Teller Barcode Lookup, Exit/Nominee & Day-1 Dividends/Shares | `MB-08` – `MB-14`, `GS-01` – `GS-04` | `[x] Done` |
+| **7** | `7.1` | SACCO Savings Products, 1:1 Ratio Teller Posting & Passbook Reconciliation | `SC-01` – `SC-09` | `[x] Done` |
+| **7** | `7.2` | Institutional Stop Orders & Employer Deduction Upload/Allocation | `SC-10` – `SC-12` | `[x] Done` |
+| **7** | `7.3` | SACCO Loan Eligibility, Credit Committee/Manager Decisions & Disbursement | `SC-13` – `SC-19` | `[x] Done` |
+| **7** | `7.4` | Credit Life Insurance Events, Funeral Scheme Claims & 29 SACCO Reports | `SC-20` – `SC-24` | `[x] Done` |
+| **8** | `8.1` | Finance Dashboard, 7-Dimension Chart of Accounts, Currencies & Period Close | `FM-01` – `FM-04` | `[x] Done` |
+| **8** | `8.2` | Fixed Assets, Procurement Quote Comparison & Warehouse/Stores GRN | `FM-05` – `FM-13` | `[x] Done` |
+| **8** | `8.3` | AP/AR Electronic Matching, GL Journals, Imprest, Cheques, Budgets & IFRS Reports | `FM-14` – `FM-22` | `[x] Done` |
+| **9** | `9.1` | HR Dashboard, 10-Tab Staff Record & 15 Standardized HR Process Workbenches | `HR-01` – `HR-18` | `[x] Done` |
+| **9** | `9.2` | Payroll Run Engine, Instant Payslips, Statutory Deductions, Staff Loans & Reports | `HR-19` – `HR-24` | `[x] Done` |
+| **10** | `10.1` | Hire Purchase, Online AGM & Live E-Voting, Insurance Cooperatives | `GS-05` – `GS-07`, `IC-01` | `[x] Done` |
+| **10** | `10.2` | Cooperators' Mart Hub, Vendor Approvals & CooPHuB Loan On-Lending Bridge | `MH-01` – `MH-04`, `IN-01` – `IN-02` | `[x] Done` |
+| **11** | `11.1` | Produce Marketing, Arts & Crafts, Poultry, Hatchery, Small Stock & Piggery | `NF-01` – `NF-06`, `NF-17` – `NF-19` | `[x] Done` |
+| **11** | `11.2` | Livestock Marketing (Meat Commission Quotas, Ear-Tagging, AMCU, Quarantine, LPF) | `NF-07` – `NF-16` | `[x] Done` |
+| **11** | `11.3` | Dairy Collection/Plant, Supermarket POS/Till Reconciliation & Consultancy | `NF-20` – `NF-35` | `[x] Done` |
+| **12** | `12.1` | Offline PWA Sync Hardening, RTL Audit, Accessibility & Playwright E2E Suite | All Modules | `[x] Done` |

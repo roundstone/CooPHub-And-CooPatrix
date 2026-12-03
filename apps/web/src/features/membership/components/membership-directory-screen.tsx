@@ -363,6 +363,11 @@ export function MembershipDirectoryScreen() {
                 </Button>
               )}
               <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/membership/operations">
+                  Assessments, Passbook &amp; Exit
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/coopatrix/sacco">
                   <PiggyBank className="me-1.5 h-4 w-4 text-primary" />
                   Savings & Deposits Desk →

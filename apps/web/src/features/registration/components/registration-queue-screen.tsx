@@ -302,6 +302,16 @@ export function RegistrationQueueScreen() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
+              <Link href="/coophub/registration/settings">
+                Step Config &amp; FDC
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/coophub/registration/deregistration">
+                De-Registration
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
               <Link href="/coophub/certification">
                 <ShieldCheck className="me-1.5 h-4 w-4 text-primary" />
                 Certificate Registry

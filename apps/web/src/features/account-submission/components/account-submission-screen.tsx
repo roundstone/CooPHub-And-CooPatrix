@@ -9,6 +9,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
   AlertCircle,
   Building2,
@@ -295,8 +296,13 @@ export function AccountSubmissionScreen() {
         statusLabel={`${acceptedCount} Accepted · ${submittedCount + underReviewCount} In Audit`}
         statusTone="success"
         actions={
-          canSubmitAccounts ? (
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/coophub/account-submission/settings">
+                TAT Escalation &amp; Reports
+              </Link>
+            </Button>
+            {canSubmitAccounts && (
               <Button
                 type="button"
                 size="sm"
@@ -307,8 +313,8 @@ export function AccountSubmissionScreen() {
                   ? 'Close Return Filing Form'
                   : 'Submit Cooperative Annual Accounts'}
               </Button>
-            </div>
-          ) : undefined
+            )}
+          </div>
         }
       />
 

@@ -207,6 +207,16 @@ export function DividendsEngineScreen() {
                 <Printer className="me-1.5 h-4 w-4" />
                 Print Dividend Schedule
               </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/general-services/shares">
+                  Share Register &amp; Certificates
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/general-services/extended">
+                  Hire Purchase &amp; Insurance
+                </Link>
+              </Button>
               <Button asChild size="sm">
                 <Link href="/coopatrix/general-services/agm">
                   <Vote className="me-1.5 h-4 w-4" />

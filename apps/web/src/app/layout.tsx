@@ -29,6 +29,7 @@ export const metadata: Metadata = {
   title: 'CooPHuB & Coopatrix — Africoopers Continental Cooperative Platform',
   description:
     'Pan-African Cooperative Regulatory Administration (CooPHuB) & Cooperative Operating System ERP (Coopatrix)',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({

@@ -10,6 +10,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
   Banknote,
   Briefcase,
@@ -177,6 +178,11 @@ export function HrPayrollScreen() {
           statusTone="success"
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coopatrix/hr-payroll/workbenches">
+                  Staff 360°, HR Processes &amp; Loans
+                </Link>
+              </Button>
               <Select
                 value={selectedPeriod}
                 onValueChange={(val) => setSelectedPeriod(val)}
