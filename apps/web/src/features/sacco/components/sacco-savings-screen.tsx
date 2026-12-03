@@ -44,6 +44,7 @@ import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import {
+  computeMemberWithdrawableSavings,
   type KadunaSavingsTransaction,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
@@ -63,7 +64,12 @@ export function SaccoSavingsScreen() {
     members,
     savingsTransactions,
     postSavingsDeposit,
+    postSavingsWithdrawal,
   } = useKadunaDemoStore();
+
+  const [tellerMode, setTellerMode] = React.useState<'DEPOSIT' | 'WITHDRAWAL'>(
+    'DEPOSIT',
+  );
 
   const activeCoop = React.useMemo(
     () =>
@@ -152,7 +158,27 @@ export function SaccoSavingsScreen() {
   const handlePostDeposit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeMember || amountNaira <= 0) {
-      toast.error('Enter a valid deposit amount greater than zero.');
+      toast.error('Enter a valid transaction amount greater than zero.');
+      return;
+    }
+
+    if (tellerMode === 'WITHDRAWAL') {
+      const result = postSavingsWithdrawal({
+        memberId: activeMember.id,
+        channel,
+        amountNaira: Number(amountNaira),
+        narration:
+          narration.trim() || `${channel} savings withdrawal`,
+        postedBy: 'Miss Hannatu Yakubu (Senior SACCO Cashier)',
+      });
+      if (!result.ok || !result.tx) {
+        toast.error(result.error ?? 'Withdrawal blocked by 1:1 savings collateral lock.');
+        return;
+      }
+      setInspectedTxId(result.tx.id);
+      toast.success(
+        `Processed withdrawal of ${formatCurrency(result.tx.amountNaira, activeCountry.currencySymbol, 0)} for ${result.tx.memberName}. New Balance: ${formatCurrency(result.tx.runningBalanceNaira, activeCountry.currencySymbol, 0)}.`,
+      );
       return;
     }
 
@@ -360,10 +386,38 @@ export function SaccoSavingsScreen() {
                       Front-Office Teller & Treasury Desk
                     </span>
                     <h2 className="mt-0.5 text-base font-bold text-foreground">
-                      Post Cooperator Savings Deposit
+                      {tellerMode === 'DEPOSIT'
+                        ? 'Post Cooperator Savings Deposit'
+                        : 'Process Savings Withdrawal (1:1 Collateral Guard)'}
                     </h2>
                   </div>
                   <PiggyBank className="h-5 w-5 text-primary" />
+                </div>
+
+                {/* Deposit vs. Withdrawal Mode Switcher */}
+                <div className="grid grid-cols-2 rounded-lg border border-border bg-muted/40 p-1">
+                  <button
+                    type="button"
+                    onClick={() => setTellerMode('DEPOSIT')}
+                    className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
+                      tellerMode === 'DEPOSIT'
+                        ? 'bg-primary text-primary-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Savings Deposit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTellerMode('WITHDRAWAL')}
+                    className={`rounded-md py-1.5 text-xs font-semibold transition-colors ${
+                      tellerMode === 'WITHDRAWAL'
+                        ? 'bg-primary text-primary-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    Savings Withdrawal
+                  </button>
                 </div>
 
                 <div>
@@ -390,34 +444,70 @@ export function SaccoSavingsScreen() {
                   </Select>
                 </div>
 
-                {activeMember && (
-                  <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-border/80 bg-card-subtle/40 p-3 text-xs">
-                    <div>
-                      <span className="text-[10px] text-muted-foreground">
-                        Current Regular Savings
-                      </span>
-                      <p className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                        {formatCurrency(
-                          activeMember.regularSavingsBalanceNaira,
-                          activeCountry.currencySymbol,
-                          0,
-                        )}
-                      </p>
+                {activeMember && (() => {
+                  const lockInfo = computeMemberWithdrawableSavings(activeMember, 1.0);
+                  return (
+                    <div className="space-y-2.5 rounded-xl border border-border/80 bg-card-subtle/40 p-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <span className="text-[10px] text-muted-foreground">
+                            Regular Compulsory Savings
+                          </span>
+                          <p className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                            {formatCurrency(
+                              activeMember.regularSavingsBalanceNaira,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-muted-foreground">
+                            Active Loan Exposure
+                          </span>
+                          <p className="font-mono font-bold text-foreground">
+                            {formatCurrency(
+                              lockInfo.activeLoanNaira,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`flex items-center justify-between rounded-lg border px-2.5 py-2 ${
+                          lockInfo.isLockedByLoanRatio
+                            ? 'border-destructive/40 bg-destructive/10'
+                            : 'border-emerald-500/30 bg-emerald-500/5'
+                        }`}
+                      >
+                        <div>
+                          <span className="block text-[10px] font-semibold text-foreground">
+                            Available Withdrawable Balance (1:1 Collateral Rule)
+                          </span>
+                          <span className="font-mono text-xs font-bold text-foreground">
+                            {formatCurrency(
+                              lockInfo.availableWithdrawableNaira,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </span>
+                        </div>
+                        <StatusBadge
+                          label={
+                            lockInfo.isLockedByLoanRatio
+                              ? `Locked (${lockInfo.loanToSavingsRatio.toFixed(2)}:1)`
+                              : `Unlocked (${lockInfo.loanToSavingsRatio.toFixed(2)}:1)`
+                          }
+                          tone={
+                            lockInfo.isLockedByLoanRatio ? 'danger' : 'success'
+                          }
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-[10px] text-muted-foreground">
-                        Current Target Savings
-                      </span>
-                      <p className="font-mono font-bold text-foreground">
-                        {formatCurrency(
-                          activeMember.targetSavingsBalanceNaira,
-                          activeCountry.currencySymbol,
-                          0,
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-foreground">
@@ -530,9 +620,15 @@ export function SaccoSavingsScreen() {
                   </div>
                 </div>
 
-                <Button type="submit" className="w-full">
+                <Button
+                  type="submit"
+                  variant={tellerMode === 'WITHDRAWAL' ? 'secondary' : 'default'}
+                  className="w-full"
+                >
                   <CheckCircle2 className="me-1.5 h-4 w-4" />
-                  Post Deposit ({formatCurrency(amountNaira, activeCountry.currencySymbol, 0)}) & Update Passbook
+                  {tellerMode === 'DEPOSIT'
+                    ? `Post Deposit (${formatCurrency(amountNaira, activeCountry.currencySymbol, 0)}) & Update Passbook`
+                    : `Authorize Savings Withdrawal (${formatCurrency(amountNaira, activeCountry.currencySymbol, 0)})`}
                 </Button>
               </form>
             ) : null}

@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select';
 import {
   NoResultsState,
+  OtpAuthorisationModal,
   PageHeader,
   RequirePermission,
   StatusBadge,
@@ -167,6 +168,7 @@ export function RegistrationQueueScreen() {
     cooperatives[0]?.id ?? '',
   );
   const [reviewComment, setReviewComment] = React.useState<string>('');
+  const [directorOtpOpen, setDirectorOtpOpen] = React.useState(false);
 
   const lgasForState = React.useMemo(
     () =>
@@ -716,14 +718,12 @@ export function RegistrationQueueScreen() {
                         <Button
                           type="button"
                           size="sm"
-                          onClick={() =>
-                            handleStateDirectorApprove(selectedCoop)
-                          }
+                          onClick={() => setDirectorOtpOpen(true)}
                           className="w-full"
                         >
                           <Stamp className="me-1.5 h-4 w-4" />
                           Step 2: Grant State Director Final Approval & Issue QR
-                          Certificate
+                          Certificate (2FA OTP)
                         </Button>
                       )}
 
@@ -816,6 +816,16 @@ export function RegistrationQueueScreen() {
             ) : null}
           </div>
         </div>
+      )}
+      {selectedCoop && (
+        <OtpAuthorisationModal
+          open={directorOtpOpen}
+          onOpenChange={setDirectorOtpOpen}
+          title="State Director Statutory Registration Approval (2FA OTP)"
+          recipientDescription="Alhaji Suleiman Abdulkadir — State Director (+234 803 ••• 4400)"
+          actionLabel="Verify OTP & Issue Registration Certificate"
+          onAuthorised={() => handleStateDirectorApprove(selectedCoop)}
+        />
       )}
     </div>
     </RequirePermission>

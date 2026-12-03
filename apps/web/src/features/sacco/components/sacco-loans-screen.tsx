@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select';
 import {
   NoResultsState,
+  OtpAuthorisationModal,
   PageHeader,
   type PrintableArtifactMetadata,
   PrintableDocumentModal,
@@ -177,8 +178,17 @@ export function SaccoLoansScreen() {
     loans,
     applyForLoan,
     advanceLoanStatus,
+    castLoanCommitteeVote,
     postLoanRepayment,
   } = useKadunaDemoStore();
+
+  const [committeeVoterName, setCommitteeVoterName] = React.useState(
+    'Deacon Samuel Obi (Committee Chair)',
+  );
+  const [committeeVoteComment, setCommitteeVoteComment] = React.useState(
+    'Savings coverage, repayment capacity & guarantor pledges verified.',
+  );
+  const [disburseOtpOpen, setDisburseOtpOpen] = React.useState(false);
 
   const activeCoop = React.useMemo(
     () =>
@@ -912,34 +922,151 @@ export function SaccoLoansScreen() {
                       </p>
                     </div>
 
-                    {/* Sequential Workflow Controls: Step 1 Credit Committee Approve -> Step 2 Manager Disburse */}
+                    {/* Sequential Workflow Controls: Step 1 Credit Committee Quorum Vote -> Step 2 Manager 2FA OTP Disbursement */}
                     {selectedLoan.status ===
                       'Submitted — Pending Credit Committee' && (
-                      <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-2.5">
-                        <p className="text-xs font-semibold text-foreground">
-                          Step 1: Credit Committee Appraisal Decision
-                        </p>
+                      <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-semibold text-foreground">
+                              Step 1: Credit Committee Quorum Majority Voting (2 of 3 Required)
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Standard development &amp; credit loans require independent committee votes before disbursement.
+                            </p>
+                          </div>
+                          <StatusBadge
+                            label={`${(selectedLoan.committeeVotes ?? []).filter((v) => v.decision === 'Approve').length} / ${selectedLoan.requiredQuorumCount ?? 3} Votes`}
+                            tone="info"
+                          />
+                        </div>
+
+                        {(selectedLoan.committeeVotes ?? []).length > 0 && (
+                          <div className="space-y-1.5 rounded-lg border border-border bg-card p-2.5 text-[11px]">
+                            {(selectedLoan.committeeVotes ?? []).map((v) => (
+                              <div
+                                key={`${v.voterName}-${v.votedAt}`}
+                                className="flex items-center justify-between gap-2"
+                              >
+                                <span className="font-medium text-foreground">
+                                  {v.voterName}
+                                </span>
+                                <StatusBadge
+                                  label={v.decision}
+                                  tone={
+                                    v.decision === 'Approve'
+                                      ? 'success'
+                                      : v.decision === 'Reject'
+                                        ? 'danger'
+                                        : 'warning'
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
                         {canApproveCommittee ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              advanceLoanStatus(
-                                selectedLoan.id,
-                                'Approved by Credit Committee',
-                              );
-                              toast.success(
-                                `Credit Committee approved ${selectedLoan.loanNumber}. Ready for SACCO Manager disbursement.`,
-                              );
-                            }}
-                            className="w-full"
-                          >
-                            <ShieldCheck className="me-1.5 h-4 w-4" />
-                            Approve Loan as Credit Committee
-                          </Button>
+                          <div className="space-y-2.5">
+                            <Select
+                              value={committeeVoterName}
+                              onValueChange={setCommitteeVoterName}
+                            >
+                              <SelectTrigger
+                                aria-label="Select Credit Committee Member"
+                                className="h-8 bg-card text-xs"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Deacon Samuel Obi (Committee Chair)">
+                                  Deacon Samuel Obi (Committee Chair)
+                                </SelectItem>
+                                <SelectItem value="Hajiya Fatima Bello (Committee Member)">
+                                  Hajiya Fatima Bello (Committee Member)
+                                </SelectItem>
+                                <SelectItem value="Mr. Daniel Kazah (Committee Member)">
+                                  Mr. Daniel Kazah (Committee Member)
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <Input
+                              value={committeeVoteComment}
+                              onChange={(e) =>
+                                setCommitteeVoteComment(e.target.value)
+                              }
+                              placeholder="Mandatory committee appraisal remark..."
+                              className="h-8 bg-card text-xs"
+                            />
+                            <div className="grid grid-cols-3 gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                onClick={() => {
+                                  const res = castLoanCommitteeVote(
+                                    selectedLoan.id,
+                                    {
+                                      voterName: committeeVoterName,
+                                      voterRole: 'Credit Committee Member',
+                                      decision: 'Approve',
+                                      comment: committeeVoteComment,
+                                    },
+                                  );
+                                  if (res.outcome === 'Approved') {
+                                    toast.success(
+                                      `Quorum majority reached! ${selectedLoan.loanNumber} approved by Credit Committee.`,
+                                    );
+                                  } else {
+                                    toast.info(
+                                      `Recorded Approve vote from ${committeeVoterName}. Select a second committee member to complete quorum.`,
+                                    );
+                                  }
+                                }}
+                              >
+                                <ShieldCheck className="me-1 h-3.5 w-3.5" />
+                                Vote Approve
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  castLoanCommitteeVote(selectedLoan.id, {
+                                    voterName: committeeVoterName,
+                                    voterRole: 'Credit Committee Member',
+                                    decision: 'Return',
+                                    comment: committeeVoteComment,
+                                  });
+                                  toast.warning(
+                                    `Vote recorded to return ${selectedLoan.loanNumber} for updated figures.`,
+                                  );
+                                }}
+                              >
+                                Return
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                onClick={() => {
+                                  castLoanCommitteeVote(selectedLoan.id, {
+                                    voterName: committeeVoterName,
+                                    voterRole: 'Credit Committee Member',
+                                    decision: 'Reject',
+                                    comment: committeeVoteComment,
+                                  });
+                                  toast.error(
+                                    `Recorded Reject vote from ${committeeVoterName}.`,
+                                  );
+                                }}
+                              >
+                                Reject
+                              </Button>
+                            </div>
+                          </div>
                         ) : (
                           <p className="text-[11px] text-muted-foreground">
-                            Awaiting Credit Committee approval.
+                            Awaiting Credit Committee quorum vote.
                           </p>
                         )}
                       </div>
@@ -948,25 +1075,17 @@ export function SaccoLoansScreen() {
                     {selectedLoan.status === 'Approved by Credit Committee' && (
                       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 space-y-2.5">
                         <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                          Step 2: Authorize EFT Disbursement to Member Account
+                          Step 2: Authorize EFT Disbursement to Member Account (2FA OTP Required)
                         </p>
                         {canDisburseManager ? (
                           <Button
                             type="button"
                             size="sm"
-                            onClick={() => {
-                              advanceLoanStatus(
-                                selectedLoan.id,
-                                'Disbursed & Active',
-                              );
-                              toast.success(
-                                `Disbursed ${formatCurrency(selectedLoan.principalAmountNaira, activeCountry.currencySymbol, 0)} for ${selectedLoan.loanNumber}. Repayment schedule is now active.`,
-                              );
-                            }}
+                            onClick={() => setDisburseOtpOpen(true)}
                             className="w-full"
                           >
                             <Banknote className="me-1.5 h-4 w-4" />
-                            Disburse Principal ({formatCurrency(selectedLoan.principalAmountNaira, activeCountry.currencySymbol, 0)}) & Activate Schedule
+                            Disburse Principal ({formatCurrency(selectedLoan.principalAmountNaira, activeCountry.currencySymbol, 0)}) via 2FA OTP
                           </Button>
                         ) : (
                           <p className="text-[11px] text-muted-foreground">
@@ -1091,6 +1210,22 @@ export function SaccoLoansScreen() {
             open={printModalOpen}
             onOpenChange={setPrintModalOpen}
             artifact={loanDocumentArtifact}
+          />
+        )}
+
+        {selectedLoan && (
+          <OtpAuthorisationModal
+            open={disburseOtpOpen}
+            onOpenChange={setDisburseOtpOpen}
+            title="Authorize Loan Principal EFT Disbursement"
+            recipientDescription="SACCO Manager / Treasurer (+234 803 ••• 0520)"
+            actionLabel={`Verify OTP & Disburse ${formatCurrency(selectedLoan.principalAmountNaira, activeCountry.currencySymbol, 0)}`}
+            onAuthorised={() => {
+              advanceLoanStatus(selectedLoan.id, 'Disbursed & Active');
+              toast.success(
+                `2FA OTP verified. Disbursed ${formatCurrency(selectedLoan.principalAmountNaira, activeCountry.currencySymbol, 0)} for ${selectedLoan.loanNumber}. Repayment schedule is now active.`,
+              );
+            }}
           />
         )}
       </div>

@@ -55,6 +55,10 @@ interface BulkCooperativeRow {
   primaryBankName: string;
   presidentName: string;
   presidentPhone: string;
+  secretaryName: string;
+  treasurerName: string;
+  executiveElectionDate: string;
+  tenureDaysRemaining: number;
 }
 
 const DEFAULT_BATCH_ROWS: BulkCooperativeRow[] = [
@@ -76,6 +80,10 @@ const DEFAULT_BATCH_ROWS: BulkCooperativeRow[] = [
     primaryBankName: 'Zenith Bank Plc',
     presidentName: 'Mrs. Rhoda Markus',
     presidentPhone: '+234 803 771 2904',
+    secretaryName: 'Mrs. Grace Bitrus',
+    treasurerName: 'Hajiya Salamatu Umar',
+    executiveElectionDate: '2025-03-14',
+    tenureDaysRemaining: 467,
   },
   {
     rowNumber: 2,
@@ -95,6 +103,10 @@ const DEFAULT_BATCH_ROWS: BulkCooperativeRow[] = [
     primaryBankName: 'First Bank of Nigeria Limited',
     presidentName: 'Alhaji Murtala Suleiman',
     presidentPhone: '+234 806 318 9021',
+    secretaryName: 'Mallam Bello Yahaya',
+    treasurerName: 'Mr. Solomon Danjuma',
+    executiveElectionDate: '2024-01-20',
+    tenureDaysRemaining: 48,
   },
   {
     rowNumber: 3,
@@ -114,6 +126,10 @@ const DEFAULT_BATCH_ROWS: BulkCooperativeRow[] = [
     primaryBankName: 'United Bank for Africa (UBA) Plc',
     presidentName: 'Engr. Gideon Bulus',
     presidentPhone: '+234 802 910 3384',
+    secretaryName: 'Mr. Peter Kazah',
+    treasurerName: 'Mallam Idris Sani',
+    executiveElectionDate: '2025-07-02',
+    tenureDaysRemaining: 577,
   },
   {
     rowNumber: 4,
@@ -133,6 +149,10 @@ const DEFAULT_BATCH_ROWS: BulkCooperativeRow[] = [
     primaryBankName: 'Jaiz Bank',
     presidentName: 'Mallam Haruna Isa',
     presidentPhone: '+234 803 442 6719',
+    secretaryName: 'Alhaji Lawal Garba',
+    treasurerName: 'Hajiya Maryam Audu',
+    executiveElectionDate: '2023-11-10',
+    tenureDaysRemaining: -22,
   },
 ];
 
@@ -143,6 +163,7 @@ interface ColumnMappingItem {
   selectedHeader: string;
   availableHeaders: string[];
   samplePreview: string;
+  autoAliasMatched?: boolean;
 }
 
 const INITIAL_COLUMN_MAPPINGS: ColumnMappingItem[] = [
@@ -204,11 +225,39 @@ const INITIAL_COLUMN_MAPPINGS: ColumnMappingItem[] = [
   },
   {
     id: 'col-president',
-    targetField: 'Principal Trustee (President & Phone)',
+    targetField: 'Board of Trustees — President Full Name',
     required: true,
-    selectedHeader: 'PRESIDENT_FULL_CONTACT',
-    availableHeaders: ['PRESIDENT_FULL_CONTACT', 'CHAIRPERSON_NAME', 'TRUSTEE_LEAD'],
+    selectedHeader: 'PRESDNT',
+    availableHeaders: ['PRESDNT', 'PRESIDENT_FULL_CONTACT', 'CHAIRPERSON_NAME'],
     samplePreview: 'Mrs. Rhoda Markus (+234 803 771 2904)',
+    autoAliasMatched: true,
+  },
+  {
+    id: 'col-secretary',
+    targetField: 'Board of Trustees — General Secretary Full Name',
+    required: true,
+    selectedHeader: 'SECRTRY',
+    availableHeaders: ['SECRTRY', 'SECRETARY_NAME', 'GENERAL_SECRETARY'],
+    samplePreview: 'Mrs. Grace Bitrus',
+    autoAliasMatched: true,
+  },
+  {
+    id: 'col-treasurer',
+    targetField: 'Board of Trustees — Treasurer Full Name',
+    required: true,
+    selectedHeader: 'TRESRER',
+    availableHeaders: ['TRESRER', 'TREASURER_NAME', 'FINANCIAL_TRUSTEE'],
+    samplePreview: 'Hajiya Salamatu Umar',
+    autoAliasMatched: true,
+  },
+  {
+    id: 'col-election',
+    targetField: 'Executive Election Date (Tenure Countdown)',
+    required: true,
+    selectedHeader: 'EXEC_ELECTION_DATE',
+    availableHeaders: ['EXEC_ELECTION_DATE', 'ELCT_DT', 'SWEARING_IN_DATE'],
+    samplePreview: '14 Mar 2025 (Auto-tracks 2-year executive tenure)',
+    autoAliasMatched: true,
   },
 ];
 
@@ -522,6 +571,13 @@ export function EnumerationImportScreen() {
             />
           </div>
 
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-xs text-foreground">
+            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              Smart Header Alias Dictionary Active:
+            </span>{' '}
+            Legacy spreadsheet shorthand headers from Excel (.xlsx) and CSV files are automatically translated into human-friendly Board of Trustees fields (President, General Secretary, Treasurer) and linked to the Regulator Executive Tenure Countdown tracker.
+          </div>
+
           <div
             tabIndex={0}
             role="region"
@@ -585,7 +641,12 @@ export function EnumerationImportScreen() {
                       {col.samplePreview}
                     </td>
                     <td className="py-3 ps-2 pe-3 text-end">
-                      <StatusBadge label="Matched" tone="success" />
+                      <StatusBadge
+                        label={
+                          col.autoAliasMatched ? 'Auto-Aliased' : 'Matched'
+                        }
+                        tone="success"
+                      />
                     </td>
                   </tr>
                 ))}
@@ -666,7 +727,9 @@ export function EnumerationImportScreen() {
                   </th>
                   <th className="px-2.5 py-3 text-end">Members</th>
                   <th className="px-2.5 py-3 text-end">Share Capital</th>
-                  <th className="px-2.5 py-3 text-start">President</th>
+                  <th className="px-2.5 py-3 text-start">
+                    Board of Trustees &amp; Tenure Countdown
+                  </th>
                   <th className="py-3 ps-2 pe-3 text-start">Validation</th>
                 </tr>
               </thead>
@@ -733,10 +796,23 @@ export function EnumerationImportScreen() {
                       </td>
                       <td className="px-2.5 py-3.5">
                         <p className="font-medium text-foreground">
-                          {row.presidentName}
+                          Pres: {row.presidentName}
                         </p>
-                        <p className="font-mono text-[10px] text-muted-foreground">
-                          {row.presidentPhone}
+                        <p className="text-[10px] text-muted-foreground">
+                          Sec: {row.secretaryName} · Treas: {row.treasurerName}
+                        </p>
+                        <p
+                          className={`mt-0.5 font-mono text-[10px] font-semibold ${
+                            row.tenureDaysRemaining < 0
+                              ? 'text-destructive'
+                              : row.tenureDaysRemaining <= 60
+                                ? 'text-amber-600'
+                                : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
+                          {row.tenureDaysRemaining < 0
+                            ? `Tenure Elapsed (${Math.abs(row.tenureDaysRemaining)}d overdue — AGM Alert)`
+                            : `Elected ${row.executiveElectionDate} · ${row.tenureDaysRemaining}d left`}
                         </p>
                       </td>
                       <td className="py-3.5 ps-2 pe-3">

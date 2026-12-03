@@ -98,6 +98,25 @@ describe('Kaduna Demo Chunk D — Coopatrix Cooperative Setup, Membership 360 & 
         /Cooperative ERP Setup, Bouquet Modules & Share Classes/i,
       ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Select Primary Cooperative Sector & Financial Year-End/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Next: Bouquet of Preference Modules/i }),
+    );
+    expect(
+      screen.getAllByText(/Enable Operational Modules/i).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Next: Share Classes & Thresholds/i }),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: /Save Cooperative Setup & Share Classes/i,
+      }),
+    ).toBeInTheDocument();
 
     render(<MembershipDirectoryScreen />);
     expect(

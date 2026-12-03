@@ -316,26 +316,41 @@ export const INITIAL_ROLE_GROUPS: RoleGroupDefinition[] = Object.values(
       : persona.defaultPlatform,
   hierarchyScopeLabel:
     persona.role === 'SUPER_ADMIN'
-      ? 'Continental (All 34+ Countries)'
+      ? 'Continental (Global System Configuration)'
       : persona.role.startsWith('NATIONAL')
         ? 'National (All States & Registration Units)'
-        : persona.role.startsWith('STATE') || persona.role === 'DATA_CLERK'
+        : persona.role.startsWith('STATE') ||
+            persona.role === 'DEPUTY_REGISTRAR' ||
+            persona.role === 'DATA_CLERK' ||
+            persona.role === 'TRAINING_ADMIN' ||
+            persona.role === 'CLEARING_HUB_OPERATOR'
           ? 'State / Region Level'
-          : persona.role.includes('CAO') || persona.role.includes('LGA')
-            ? 'Local Area Office (LGA / County)'
-            : 'Cooperative & Branch Level',
+          : persona.role === 'ZONAL_COORDINATOR'
+            ? 'Zonal / Regional Sub-Tier'
+            : persona.role.includes('CAO') ||
+                persona.role.includes('LGA') ||
+                persona.role === 'ENUMERATOR'
+              ? 'Local Area Office (LGA / District)'
+              : persona.isThirdPartySandbox
+                ? 'Third-Party Scoped External Sandbox'
+                : 'Cooperative & Branch Level',
   description:
     persona.role === 'SUPER_ADMIN'
-      ? 'Full continental oversight, country setup, dynamic questionnaire field builder, and branch activation.'
+      ? 'Configures global platform settings, tenant provisioning, feature flags, and system-wide audit logs. Statutory decisions and disbursements are segregated to Directors and Society signatories.'
       : persona.role === 'STATE_DIRECTOR'
-        ? 'State register custody, certificate issuance, final cooperative registration approval, and one-time passcode de-registration.'
-        : persona.role === 'LOCAL_CAO'
-          ? 'First-tier review of registration applications, levy payment evidence verification, and annual account intake.'
-          : persona.role === 'COOPERATIVE_ADMIN'
-            ? 'Configures cooperative type, profiles branches, creates branch administrators, submits annual accounts, and manages operations.'
-            : persona.role === 'BRANCH_ADMIN'
-              ? 'Operates a secondary union member cooperative or sub-branch after passing dual-control administrator approval.'
-              : `Authorized operational role for ${persona.roleLabel} workflows.`,
+        ? 'Ultimate State statutory authority: enters 2FA one-time code to approve registrations, appoint liquidators, issue policy broadcasts, and authorize final de-registrations.'
+        : persona.role === 'DEPUTY_REGISTRAR'
+          ? 'Maker-stage statutory processor: reviews incoming registration dossiers, bye-laws, AGM returns, and de-registration clearances before forwarding to the State Director.'
+          : persona.role === 'LOCAL_CAO'
+            ? 'First-tier LGA review of registration applications, field verification, levy receipt intake, and annual account submissions.'
+            : persona.role === 'COOPERATIVE_ADMIN' ||
+                persona.role === 'SOCIETY_PRESIDENT'
+              ? 'Primary cooperative governance, bouquet configuration, dual-control approvals, annual account filings, and operational oversight.'
+              : persona.role === 'BRANCH_ADMIN'
+                ? 'Operates a primary cooperative branch after passing dual-control administrator approval.'
+                : persona.isThirdPartySandbox
+                  ? `Scoped external sandbox for ${persona.roleLabel} with zero lateral visibility into unrelated societies.`
+                  : `Authorized operational role for ${persona.roleLabel} workflows.`,
   activeUserCount: (idx % 5) + 2,
   isSystemProtected: persona.role === 'SUPER_ADMIN',
   permissions: [...persona.permissions],

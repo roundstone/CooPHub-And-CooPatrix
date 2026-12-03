@@ -49,7 +49,10 @@ import {
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
-import { useKadunaDemoStore } from '@/stores/use-kaduna-demo-store';
+import {
+  deriveCooperativeGovernanceMeta,
+  useKadunaDemoStore,
+} from '@/stores/use-kaduna-demo-store';
 import {
   INITIAL_AREA_OFFICES_AND_LGAS,
   INITIAL_STATES_OR_REGIONS,
@@ -60,6 +63,7 @@ import {
   useMarkNotificationRead,
   useNotifications,
 } from '../hooks/use-shared-shell';
+import { CoopatrixOperationsDashboard } from './coopatrix-operations-dashboard';
 
 type SimulatedDashboardState = 'READY' | 'LOADING' | 'EMPTY_CHARTS' | 'ERROR';
 
@@ -286,6 +290,10 @@ export function HomeDashboardScreen() {
   }
 
   const recentNotifications = notifications.slice(0, 4);
+
+  if (activePlatform === 'coopatrix') {
+    return <CoopatrixOperationsDashboard />;
+  }
 
   return (
     <div className="space-y-6">
@@ -856,12 +864,14 @@ export function HomeDashboardScreen() {
                 <th className="px-3 py-3 text-start">Sector Type</th>
                 <th className="px-3 py-3 text-end">Members</th>
                 <th className="px-3 py-3 text-end">Share Capital</th>
-                <th className="px-3 py-3 text-start">Regulatory Status</th>
+                <th className="px-3 py-3 text-start">Regulatory Status &amp; Rating</th>
                 <th className="py-3 ps-3 pe-3 text-end">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {scopedCooperatives.map((coop) => (
+              {scopedCooperatives.map((coop) => {
+                const govMeta = deriveCooperativeGovernanceMeta(coop);
+                return (
                 <tr
                   key={coop.id}
                   className="hover:bg-card-subtle/50 transition-colors"
@@ -873,11 +883,14 @@ export function HomeDashboardScreen() {
                     <div className="flex items-center gap-2">
                       <Building2 className="h-4 w-4 shrink-0 text-primary" />
                       <div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-semibold">{coop.name}</span>
+                          <span className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+                            {govMeta.ratingGrade}
+                          </span>
                         </div>
                         <p className="font-mono text-[11px] text-muted-foreground">
-                          {coop.registrationNumber} · GPS: {coop.gpsLatitude},{' '}
+                          {coop.registrationNumber} · {govMeta.kycStage} · GPS: {coop.gpsLatitude},{' '}
                           {coop.gpsLongitude}
                         </p>
                       </div>
@@ -917,15 +930,21 @@ export function HomeDashboardScreen() {
                     )}
                   </td>
                   <td className="px-3 py-3.5">
-                    <StatusBadge
-                      label={coop.registrationStage}
-                      tone={
-                        coop.registrationStage ===
-                        'Approved & Certificate Issued'
-                          ? 'success'
-                          : 'warning'
-                      }
-                    />
+                    <div className="flex flex-col gap-1">
+                      <StatusBadge
+                        label={govMeta.lifecycleStatus}
+                        tone={
+                          govMeta.lifecycleStatus === 'Active'
+                            ? 'success'
+                            : govMeta.lifecycleStatus === 'Enumerated / Provisional'
+                              ? 'info'
+                              : 'warning'
+                        }
+                      />
+                      <span className="text-[10px] text-muted-foreground">
+                        {coop.registrationStage}
+                      </span>
+                    </div>
                   </td>
                   <td className="py-3.5 ps-3 pe-3 text-end">
                     <div className="flex items-center justify-end gap-2">
@@ -950,7 +969,8 @@ export function HomeDashboardScreen() {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

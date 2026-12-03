@@ -379,6 +379,7 @@ export interface ContextScopeState {
   activeCooperativeType: CooperativeTypeCode;
   activeBranchId: string;
   setActivePlatform: (platform: PlatformContext) => void;
+  hydrateContextScope: (pathname?: string | null) => void;
   setActiveCountry: (countryId: string) => void;
   setActiveState: (stateId?: string) => void;
   setActiveLga: (lgaId?: string) => void;
@@ -390,7 +391,36 @@ export interface ContextScopeState {
   setActiveBranch: (branchId: string) => void;
 }
 
-export const useContextScopeStore = create<ContextScopeState>((set) => ({
+const CONTEXT_SCOPE_STORAGE_KEY = 'africoopers.context_scope';
+
+function readStoredPlatform(): PlatformContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage?.getItem?.(CONTEXT_SCOPE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { activePlatform?: PlatformContext };
+    return parsed.activePlatform === 'coopatrix' ||
+      parsed.activePlatform === 'coophub'
+      ? parsed.activePlatform
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPlatform(platform: PlatformContext): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage?.setItem?.(
+      CONTEXT_SCOPE_STORAGE_KEY,
+      JSON.stringify({ activePlatform: platform }),
+    );
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+export const useContextScopeStore = create<ContextScopeState>((set, get) => ({
   activePlatform: 'coophub',
   activeCountry: SEED_COUNTRIES[0],
   activeStateId: 'NG-KD',
@@ -405,7 +435,26 @@ export const useContextScopeStore = create<ContextScopeState>((set) => ({
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-platform', platform);
     }
+    writeStoredPlatform(platform);
     set({ activePlatform: platform });
+  },
+
+  hydrateContextScope: (pathname) => {
+    const routePlatform: PlatformContext | null = pathname?.startsWith('/coopatrix')
+      ? 'coopatrix'
+      : pathname?.startsWith('/coophub')
+        ? 'coophub'
+        : null;
+    const resolved = routePlatform ?? readStoredPlatform() ?? get().activePlatform;
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-platform', resolved);
+    }
+    if (routePlatform) {
+      writeStoredPlatform(routePlatform);
+    }
+    if (resolved !== get().activePlatform) {
+      set({ activePlatform: resolved });
+    }
   },
 
   setActiveCountry: (countryId) => {

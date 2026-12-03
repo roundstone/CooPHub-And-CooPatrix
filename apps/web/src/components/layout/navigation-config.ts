@@ -204,6 +204,15 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     requiredPermissions: ['reports.build', 'reports.export'],
   },
   {
+    id: 'nav-third-party',
+    screenRange: 'SH-19',
+    translationKey: 'nav.third_party',
+    fallbackLabel: 'Third-Party Sandboxes',
+    href: '/third-party',
+    platform: 'both',
+    modulePrefix: 'SH',
+  },
+  {
     id: 'nav-admin',
     screenRange: 'SH-06..14',
     translationKey: 'nav.admin',

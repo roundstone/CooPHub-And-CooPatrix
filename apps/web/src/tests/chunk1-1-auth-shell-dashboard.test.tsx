@@ -164,6 +164,29 @@ describe('Chunk 1.1 — SH-03 Application Shell, SH-04 Home Dashboard & SH-05 No
     ).toBeInTheDocument();
   });
 
+  it('SH-04 (Coopatrix): renders ring-fenced Cooperative Operations Dashboard when activePlatform is coopatrix', async () => {
+    act(() => {
+      useContextScopeStore.getState().setActivePlatform('coopatrix');
+    });
+    renderWithProviders(<HomeDashboardScreen />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Cooperative Operations & Member ERP Overview/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Active Cooperators & KYC/i),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Member Savings & Share Equity/i),
+      ).toBeInTheDocument();
+    });
+
+    expect(
+      screen.queryByText(/4-Level Regulatory Jurisdiction Drill-Down/i),
+    ).not.toBeInTheDocument();
+  });
+
   it('SH-05: renders Notification Centre, filters Unread vs All, and marks notifications as read', async () => {
     renderWithProviders(<NotificationCentreScreen />);
 

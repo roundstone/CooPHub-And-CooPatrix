@@ -1,23 +1,27 @@
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
-const nextConfig: NextConfig = {
-  reactStrictMode: true,
-  // Always output to standard `.next` on Vercel and production builds unless overridden via NEXT_DIST_DIR
-  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
-  experimental: {
-    optimizePackageImports: [
-      'lucide-react',
-      'recharts',
-      'date-fns',
-      '@radix-ui/react-dialog',
-      '@radix-ui/react-select',
-      '@radix-ui/react-tabs',
-      '@radix-ui/react-dropdown-menu',
-    ],
-  },
-  images: {
-    remotePatterns: [],
-  },
-};
-
-export default nextConfig;
+export default function createNextConfig(phase: string): NextConfig {
+  return {
+    reactStrictMode: true,
+    // Isolate `next dev` into `.next-dev` so running `next build` (which always emits to `.next` for Vercel)
+    // never overwrites or corrupts an active development server.
+    distDir:
+      process.env.NEXT_DIST_DIR ||
+      (phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
+    experimental: {
+      optimizePackageImports: [
+        'lucide-react',
+        'recharts',
+        'date-fns',
+        '@radix-ui/react-dialog',
+        '@radix-ui/react-select',
+        '@radix-ui/react-tabs',
+        '@radix-ui/react-dropdown-menu',
+      ],
+    },
+    images: {
+      remotePatterns: [],
+    },
+  };
+}

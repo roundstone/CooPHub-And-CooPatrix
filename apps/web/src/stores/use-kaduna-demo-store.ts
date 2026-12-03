@@ -28,6 +28,117 @@ export type AccountReturnStatus =
   | 'Accepted'
   | 'Queried';
 
+export type CooperativeLifecycleStatus =
+  | 'Enumerated / Provisional'
+  | 'Active'
+  | 'Active – Under Watch'
+  | 'Inactive / Dormant'
+  | 'Suspended'
+  | 'Under Liquidation'
+  | 'De-Registered / Dissolved';
+
+export type CooperativeRatingGrade = 'Grade A' | 'Grade B' | 'Grade C' | 'Grade D';
+
+export type KycStage = 'KYC Registered' | 'KYC Verified';
+
+export type PaymentRejectionCode = 'R01' | 'R02' | 'R03' | 'R04' | 'R05' | 'R06';
+
+export const PAYMENT_REJECTION_REASONS: Record<PaymentRejectionCode, string> = {
+  R01: 'Illegible or corrupt teller / receipt image',
+  R02: 'Transaction reference not found in Treasury Single Account',
+  R03: 'Amount paid is less than invoiced levy (Short-Paid)',
+  R04: 'Wrong beneficiary revenue head or cooperative name mismatch',
+  R05: 'Duplicate teller receipt already applied to another invoice',
+  R06: 'Suspected altered or expired bank slip — bank confirmation required',
+};
+
+export type LoanApprovalMode =
+  | 'Quorum Majority Vote'
+  | 'Unanimous Consensus'
+  | 'Single Designated Approver'
+  | 'Sequential Maker-Checker';
+
+export interface LoanCommitteeVote {
+  voterName: string;
+  voterRole: string;
+  decision: 'Approve' | 'Reject' | 'Return';
+  comment: string;
+  votedAt: string;
+}
+
+export function deriveCooperativeGovernanceMeta(coop: KadunaCooperativeRecord): {
+  lifecycleStatus: CooperativeLifecycleStatus;
+  ratingGrade: CooperativeRatingGrade;
+  kycStage: KycStage;
+  executiveTenureExpiry: string;
+} {
+  const lifecycleStatus: CooperativeLifecycleStatus =
+    coop.lifecycleStatus ??
+    (coop.registrationStage === 'Approved & Certificate Issued'
+      ? coop.enumerationStatus === 'Flagged for Review'
+        ? 'Active – Under Watch'
+        : 'Active'
+      : coop.registrationStage === 'Queried for Additional Documents'
+        ? 'Active – Under Watch'
+        : 'Enumerated / Provisional');
+
+  const ratingGrade: CooperativeRatingGrade =
+    coop.ratingGrade ??
+    (coop.registrationStage === 'Approved & Certificate Issued' &&
+    coop.totalSavingsNaira >= 15000000
+      ? 'Grade A'
+      : coop.registrationStage === 'Approved & Certificate Issued'
+        ? 'Grade B'
+        : coop.enumerationStatus === 'Flagged for Review'
+          ? 'Grade D'
+          : 'Grade C');
+
+  const kycStage: KycStage =
+    coop.kycStage ??
+    (coop.registrationStage === 'Approved & Certificate Issued' ||
+    coop.enumerationStatus === 'Enumerated & Verified'
+      ? 'KYC Verified'
+      : 'KYC Registered');
+
+  const executiveTenureExpiry =
+    coop.executiveTenureExpiry ??
+    (coop.isGoldenThread ? '2027-06-30' : '2026-12-28');
+
+  return { lifecycleStatus, ratingGrade, kycStage, executiveTenureExpiry };
+}
+
+export function computeMemberWithdrawableSavings(
+  member: KadunaCooperativeMember,
+  ratioLimit = 1.0,
+): {
+  totalSavingsNaira: number;
+  activeLoanNaira: number;
+  guarantorEncumbranceNaira: number;
+  loanToSavingsRatio: number;
+  isLockedByLoanRatio: boolean;
+  availableWithdrawableNaira: number;
+} {
+  const totalSavingsNaira = member.regularSavingsBalanceNaira;
+  const activeLoanNaira = member.activeLoanBalanceNaira;
+  const guarantorEncumbranceNaira = member.guarantorEncumbranceNaira ?? 0;
+  const loanToSavingsRatio =
+    totalSavingsNaira > 0 ? activeLoanNaira / totalSavingsNaira : activeLoanNaira > 0 ? 99 : 0;
+  const isLockedByLoanRatio = loanToSavingsRatio >= ratioLimit && activeLoanNaira > 0;
+  const requiredCollateral = activeLoanNaira / Math.max(ratioLimit, 0.1) + guarantorEncumbranceNaira;
+  const availableWithdrawableNaira = isLockedByLoanRatio
+    ? 0
+    : Math.max(0, Math.floor(totalSavingsNaira - requiredCollateral));
+
+  return {
+    totalSavingsNaira,
+    activeLoanNaira,
+    guarantorEncumbranceNaira,
+    loanToSavingsRatio,
+    isLockedByLoanRatio,
+    availableWithdrawableNaira,
+  };
+}
+
 export interface KadunaCooperativeTrustee {
   id: string;
   fullName: string;
@@ -50,12 +161,21 @@ export interface KadunaLevyInvoice {
     | 'Certificate Issuance & Seal Duty'
     | 'Bye-Law Amendment & Filing Fee';
   amountNaira: number;
-  status: 'Paid & Verified' | 'Pending Payment' | 'Bank Teller Evidence Uploaded';
+  status:
+    | 'Paid & Verified'
+    | 'Pending Payment'
+    | 'Bank Teller Evidence Uploaded'
+    | 'Rejected — Re-upload Required'
+    | 'Short-Paid — Supplementary Required';
   paymentChannel?: 'CooPay Online Instant Transfer' | 'CooPay Card Checkout' | 'Bank Branch Teller Upload';
   paymentReference?: string;
   receiptNumber?: string;
   bankName?: string;
   tellerNumber?: string;
+  rejectionReasonCode?: PaymentRejectionCode;
+  rejectionRemarks?: string;
+  shortfallBalanceNaira?: number;
+  verifiedBy?: string;
   issuedAt: string;
   paidAt?: string;
 }
@@ -96,7 +216,8 @@ export interface KadunaCooperativeMember {
   nationalIdNin: string;
   bvnMasked: string;
   joinedDate: string;
-  kycStatus: 'Verified' | 'Pending Review';
+  kycStatus: 'Verified' | 'Pending Review' | 'KYC Verified' | 'KYC Registered';
+  guarantorEncumbranceNaira?: number;
   entranceFeePaidNaira: number;
   sharesSubscribedCount: number;
   shareCapitalNaira: number;
@@ -159,6 +280,9 @@ export interface KadunaLoanRecord {
     | 'Fully Repaid';
   guarantorOneName: string;
   guarantorTwoName: string;
+  approvalMode?: LoanApprovalMode;
+  requiredQuorumCount?: number;
+  committeeVotes?: LoanCommitteeVote[];
   appliedAt: string;
   approvedAt?: string;
   disbursedAt?: string;
@@ -241,6 +365,10 @@ export interface KadunaCooperativeRecord {
   enumeratedAt: string;
   enumerationStatus: EnumerationStatus;
   registrationStage: RegistrationStage;
+  lifecycleStatus?: CooperativeLifecycleStatus;
+  ratingGrade?: CooperativeRatingGrade;
+  kycStage?: KycStage;
+  executiveTenureExpiry?: string;
   certificateIssuedAt?: string;
   approvedByOfficer?: string;
   areaOfficerReviewer?: string;
@@ -323,7 +451,31 @@ interface KadunaDemoState {
     feeCategory: KadunaLevyInvoice['feeCategory'];
     amountNaira: number;
   }) => KadunaLevyInvoice;
-  verifyTellerInvoice: (invoiceId: string) => void;
+  verifyTellerInvoice: (invoiceId: string, verifierName?: string) => void;
+  rejectLevyInvoice: (
+    invoiceId: string,
+    reasonCode: PaymentRejectionCode,
+    remarks: string,
+    asShortPaid?: boolean,
+    shortfallBalanceNaira?: number
+  ) => void;
+  reuploadLevyEvidence: (
+    invoiceId: string,
+    bankName: string,
+    tellerNumber: string
+  ) => void;
+  verifyMemberKyc: (memberId: string) => void;
+  postSavingsWithdrawal: (payload: {
+    memberId: string;
+    amountNaira: number;
+    channel: KadunaSavingsTransaction['channel'];
+    narration: string;
+    postedBy: string;
+  }) => { ok: boolean; error?: string; tx?: KadunaSavingsTransaction };
+  castLoanCommitteeVote: (
+    loanId: string,
+    vote: Omit<LoanCommitteeVote, 'votedAt'>
+  ) => { quorumReached: boolean; outcome: 'Pending' | 'Approved' | 'Rejected' | 'Returned' };
   updateAccountSubmissionStatus: (
     submissionId: string,
     status: AccountReturnStatus,
@@ -1674,7 +1826,7 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         return created;
       },
 
-      verifyTellerInvoice: (invoiceId) => {
+      verifyTellerInvoice: (invoiceId, verifierName) => {
         set((state) => ({
           levyInvoices: state.levyInvoices.map((inv) => {
             if (inv.id !== invoiceId) return inv;
@@ -1682,10 +1834,70 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
             return {
               ...inv,
               status: 'Paid & Verified',
+              rejectionReasonCode: undefined,
+              rejectionRemarks: undefined,
+              shortfallBalanceNaira: undefined,
+              verifiedBy: verifierName || 'Accounts & Revenue Verification Unit',
               receiptNumber: inv.receiptNumber || `RCP-KD-2026-${suffix}`,
               paidAt: inv.paidAt || new Date().toISOString()
             };
           })
+        }));
+      },
+
+      rejectLevyInvoice: (
+        invoiceId,
+        reasonCode,
+        remarks,
+        asShortPaid = false,
+        shortfallBalanceNaira
+      ) => {
+        set((state) => ({
+          levyInvoices: state.levyInvoices.map((inv) => {
+            if (inv.id !== invoiceId) return inv;
+            return {
+              ...inv,
+              status:
+                asShortPaid || reasonCode === 'R03'
+                  ? 'Short-Paid — Supplementary Required'
+                  : 'Rejected — Re-upload Required',
+              rejectionReasonCode: reasonCode,
+              rejectionRemarks: remarks.trim() || PAYMENT_REJECTION_REASONS[reasonCode],
+              shortfallBalanceNaira:
+                asShortPaid || reasonCode === 'R03'
+                  ? shortfallBalanceNaira ?? Math.round(inv.amountNaira * 0.25)
+                  : undefined
+            };
+          })
+        }));
+      },
+
+      reuploadLevyEvidence: (invoiceId, bankName, tellerNumber) => {
+        set((state) => ({
+          levyInvoices: state.levyInvoices.map((inv) => {
+            if (inv.id !== invoiceId) return inv;
+            const suffix = Math.floor(10000 + Math.random() * 89999);
+            return {
+              ...inv,
+              status: 'Bank Teller Evidence Uploaded',
+              paymentChannel: 'Bank Branch Teller Upload',
+              bankName: bankName || inv.bankName || 'First Bank of Nigeria Limited',
+              tellerNumber: tellerNumber || `TL-REV-${suffix}`,
+              paymentReference: `TELLER-KD-${suffix}`,
+              rejectionReasonCode: undefined,
+              rejectionRemarks: undefined,
+              shortfallBalanceNaira: undefined,
+              paidAt: new Date().toISOString()
+            };
+          })
+        }));
+      },
+
+      verifyMemberKyc: (memberId) => {
+        set((state) => ({
+          members: state.members.map((m) =>
+            m.id === memberId ? { ...m, kycStatus: 'KYC Verified' } : m
+          )
         }));
       },
 
@@ -1858,6 +2070,116 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         }));
 
         return tx;
+      },
+
+      postSavingsWithdrawal: (payload) => {
+        const member =
+          get().members.find((m) => m.id === payload.memberId) || get().members[0];
+        const ratio = computeMemberWithdrawableSavings(member, 1.0);
+
+        if (ratio.isLockedByLoanRatio) {
+          return {
+            ok: false,
+            error: `Withdrawal blocked: active loan balance (${member.activeLoanBalanceNaira.toLocaleString()}) meets or exceeds the 1:1 savings collateral lock.`
+          };
+        }
+
+        if (payload.amountNaira <= 0 || payload.amountNaira > ratio.availableWithdrawableNaira) {
+          return {
+            ok: false,
+            error: `Amount exceeds unencumbered withdrawable balance (${ratio.availableWithdrawableNaira.toLocaleString()}). Savings backing active loans or guarantees cannot be withdrawn.`
+          };
+        }
+
+        const newRunningBalance = member.regularSavingsBalanceNaira - payload.amountNaira;
+        const tx: KadunaSavingsTransaction = {
+          id: `SAV-TX-00${get().savingsTransactions.length + 1}`,
+          reference: `WDR-KD-2026-${9015 + get().savingsTransactions.length + 1}`,
+          memberId: member.id,
+          memberName: member.fullName,
+          memberNumber: member.memberNumber,
+          accountType: 'Regular Compulsory Savings',
+          transactionType: 'Withdrawal',
+          channel: payload.channel,
+          amountNaira: payload.amountNaira,
+          runningBalanceNaira: newRunningBalance,
+          narration: payload.narration,
+          postedBy: payload.postedBy,
+          postedAt: new Date().toISOString()
+        };
+
+        set((state) => ({
+          savingsTransactions: [tx, ...state.savingsTransactions],
+          members: state.members.map((m) =>
+            m.id === member.id
+              ? { ...m, regularSavingsBalanceNaira: newRunningBalance }
+              : m
+          ),
+          cooperatives: state.cooperatives.map((coop) =>
+            coop.id === state.goldenCooperativeId
+              ? {
+                  ...coop,
+                  totalSavingsNaira: Math.max(0, coop.totalSavingsNaira - payload.amountNaira)
+                }
+              : coop
+          )
+        }));
+
+        return { ok: true, tx };
+      },
+
+      castLoanCommitteeVote: (loanId, voteInput) => {
+        const loan = get().loans.find((l) => l.id === loanId);
+        if (!loan) {
+          return { quorumReached: false, outcome: 'Pending' };
+        }
+        const existingVotes = loan.committeeVotes ?? [];
+        const requiredQuorum = loan.requiredQuorumCount ?? 3;
+        const nextVote: LoanCommitteeVote = {
+          ...voteInput,
+          votedAt: new Date().toISOString()
+        };
+        const updatedVotes = [
+          ...existingVotes.filter((v) => v.voterName !== voteInput.voterName),
+          nextVote
+        ];
+        const approveCount = updatedVotes.filter((v) => v.decision === 'Approve').length;
+        const rejectCount = updatedVotes.filter((v) => v.decision === 'Reject').length;
+        const returnCount = updatedVotes.filter((v) => v.decision === 'Return').length;
+        const majorityThreshold = Math.ceil(requiredQuorum / 2);
+
+        let nextStatus = loan.status;
+        let outcome: 'Pending' | 'Approved' | 'Rejected' | 'Returned' = 'Pending';
+        let quorumReached = false;
+
+        if (approveCount >= majorityThreshold) {
+          nextStatus = 'Approved by Credit Committee';
+          outcome = 'Approved';
+          quorumReached = true;
+        } else if (rejectCount >= majorityThreshold) {
+          outcome = 'Rejected';
+          quorumReached = true;
+        } else if (returnCount >= 1) {
+          outcome = 'Returned';
+        }
+
+        set((state) => ({
+          loans: state.loans.map((item) =>
+            item.id === loanId
+              ? {
+                  ...item,
+                  approvalMode: item.approvalMode ?? 'Quorum Majority Vote',
+                  requiredQuorumCount: requiredQuorum,
+                  committeeVotes: updatedVotes,
+                  status: nextStatus,
+                  approvedAt:
+                    outcome === 'Approved' ? new Date().toISOString() : item.approvedAt
+                }
+              : item
+          )
+        }));
+
+        return { quorumReached, outcome };
       },
 
       applyForLoan: (payload) => {

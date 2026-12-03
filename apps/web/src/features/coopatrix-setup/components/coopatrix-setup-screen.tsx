@@ -2,16 +2,18 @@
 
 /**
  * Screen ID: CS-01, CS-03 & CS-05 | Cooperative Setup, Bouquet of Preference Modules & Share Classes
- * - Choose Cooperative Sector Type (Multipurpose, Agricultural, SACCO, Dairy, Artisans, etc.)
- *   and dynamically switch on/off Coopatrix operational modules ("Bouquet of Preference")
- * - Configure Ordinary & Preference Share Classes (Par Value in ₦, Minimum Shares per Member),
- *   Entrance Fee, Monthly Compulsory Savings, and Loan-to-Savings Multiplier
- * - Enforces `<RequirePermission permission="coopatrix.setup.manage">`
+ * Interactive 3-Step Multi-Stage Setup Wizard:
+ * - Step 1: Cooperative Classification & Financial Year-End Calendar
+ * - Step 2: Bouquet of Preference Operational Modules
+ * - Step 3: Share Classes, Member Financial Thresholds & Save Configuration
+ * Enforces `<RequirePermission permission="coopatrix.setup.manage">`.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
+  ArrowRight,
   Building2,
   Check,
   CheckCircle2,
@@ -108,6 +110,24 @@ const BOUQUET_MODULES = [
   },
 ];
 
+const SETUP_WIZARD_STEPS = [
+  {
+    step: 1 as const,
+    title: 'Classification & Fiscal Year',
+    subtitle: 'Society sector type and closing month',
+  },
+  {
+    step: 2 as const,
+    title: 'Bouquet of Preference',
+    subtitle: 'Enable operational ERP modules',
+  },
+  {
+    step: 3 as const,
+    title: 'Share Classes & Thresholds',
+    subtitle: 'Par values, fees, and save setup',
+  },
+];
+
 function mapCategoryToTypeCode(
   cat: CooperativeCategory,
 ): CooperativeTypeCode {
@@ -144,6 +164,9 @@ export function CoopatrixSetupScreen() {
     [cooperatives, goldenCooperativeId],
   );
 
+  const [currentStep, setCurrentStep] = React.useState<1 | 2 | 3>(1);
+  const stepHeadingRef = React.useRef<HTMLHeadingElement>(null);
+
   const [cooperativeType, setCooperativeType] =
     React.useState<CooperativeCategory>(coopatrixSetup.cooperativeType);
   const [enabledModules, setEnabledModules] = React.useState<string[]>(
@@ -174,6 +197,13 @@ export function CoopatrixSetupScreen() {
   const minimumShareCapitalPerMember = ordinaryParValue * minimumShares;
   const totalOnboardingCommitment =
     minimumShareCapitalPerMember + entranceFee;
+
+  const goToStep = (nextStep: 1 | 2 | 3) => {
+    setCurrentStep(nextStep);
+    requestAnimationFrame(() => {
+      stepHeadingRef.current?.focus();
+    });
+  };
 
   const toggleModule = (moduleId: string, mandatory: boolean) => {
     if (mandatory) {
@@ -213,7 +243,7 @@ export function CoopatrixSetupScreen() {
           screenId="CS-03"
           title="Cooperative ERP Setup, Bouquet Modules & Share Classes"
           description="Configure your cooperative society type, enable operational modules in your Bouquet of Preference, and define statutory share par values, minimum shareholdings, and entrance fees."
-          statusLabel={`${enabledModules.length} Active Modules`}
+          statusLabel={`Step ${currentStep} of 3 · ${enabledModules.length} Modules`}
           statusTone="success"
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -275,27 +305,84 @@ export function CoopatrixSetupScreen() {
           </div>
         </section>
 
+        {/* 3-Step Interactive Progress Stepper */}
+        <nav
+          aria-label="Cooperative Setup Wizard Steps"
+          className="rounded-2xl border border-border bg-card p-4 shadow-2xs"
+        >
+          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {SETUP_WIZARD_STEPS.map((item) => {
+              const isActive = currentStep === item.step;
+              const isDone = currentStep > item.step;
+              return (
+                <li key={item.step}>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(item.step)}
+                    aria-current={isActive ? 'step' : undefined}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-start transition-all ${
+                      isActive
+                        ? 'border-primary bg-primary/[0.06] shadow-2xs'
+                        : isDone
+                          ? 'border-emerald-500/40 bg-emerald-500/5 hover:border-emerald-500/60'
+                          : 'border-border bg-card-subtle/40 hover:border-primary/40'
+                    }`}
+                  >
+                    <span
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${
+                        isActive
+                          ? 'bg-primary text-primary-foreground'
+                          : isDone
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {isDone ? <Check className="h-3.5 w-3.5" /> : item.step}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-foreground">
+                        {item.title}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {item.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+
         <form
           onSubmit={handleSaveSetup}
           aria-label="Coopatrix Cooperative Setup Form"
-          className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+          className="space-y-6"
         >
-          {/* Left 7 Columns: Cooperative Type & Bouquet of Preference Modules */}
-          <div className="space-y-6 lg:col-span-7">
-            <fieldset className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+          {/* STEP 1: Cooperative Classification & Fiscal Year */}
+          {currentStep === 1 && (
+            <section
+              aria-labelledby="setup-step-1-heading"
+              className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5"
+            >
+              <div className="flex items-center justify-between border-b border-border/70 pb-3">
                 <div>
                   <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                    1. Cooperative Classification & Bouquet of Preference
+                    Step 1 of 3 · Cooperative Classification
                   </span>
-                  <h3 className="mt-0.5 text-base font-semibold text-foreground">
-                    Select Cooperative Type & Switch On Operational Modules
+                  <h3
+                    id="setup-step-1-heading"
+                    ref={stepHeadingRef}
+                    tabIndex={-1}
+                    className="mt-0.5 text-base font-semibold text-foreground focus:outline-none"
+                  >
+                    Select Primary Cooperative Sector &amp; Financial Year-End
                   </h3>
                 </div>
-                <Layers className="h-5 w-5 text-primary" />
+                <Building2 className="h-5 w-5 text-primary" />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-foreground">
                     Primary Cooperative Classification *
@@ -317,22 +404,25 @@ export function CoopatrixSetupScreen() {
                         Multipurpose Cooperative (Bouquet of Preference)
                       </SelectItem>
                       <SelectItem value="Thrift, Credit & SACCO">
-                        Thrift, Credit & SACCO
+                        Thrift, Credit &amp; SACCO
                       </SelectItem>
                       <SelectItem value="Agricultural & Produce Cooperative">
-                        Agricultural & Produce Cooperative
+                        Agricultural &amp; Produce Cooperative
                       </SelectItem>
                       <SelectItem value="Dairy & Livestock Cooperative">
-                        Dairy & Livestock Cooperative
+                        Dairy &amp; Livestock Cooperative
                       </SelectItem>
                       <SelectItem value="Women & Youth Enterprise Cooperative">
-                        Women & Youth Enterprise Cooperative
+                        Women &amp; Youth Enterprise Cooperative
                       </SelectItem>
                       <SelectItem value="Artisans & Crafts Cooperative">
-                        Artisans & Crafts Cooperative
+                        Artisans &amp; Crafts Cooperative
                       </SelectItem>
                     </SelectContent>
                   </Select>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Multipurpose societies can combine modules across multiple sectors in Step 2.
+                  </p>
                 </div>
 
                 <div>
@@ -361,81 +451,127 @@ export function CoopatrixSetupScreen() {
                       </SelectItem>
                     </SelectContent>
                   </Select>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    Determines Annual Return deadlines on CooPHuB and Year-End Dividend schedules.
+                  </p>
                 </div>
               </div>
 
-              {/* Bouquet of Preference Module Toggles */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-foreground">
-                    Enabled Coopatrix Operational Modules ({enabledModules.length}{' '}
-                    of {BOUQUET_MODULES.length})
-                  </span>
-                  <span className="text-muted-foreground">
-                    Click any module card to enable or disable
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {BOUQUET_MODULES.map((mod) => {
-                    const isEnabled = enabledModules.includes(mod.id);
-                    return (
-                      <button
-                        key={mod.id}
-                        type="button"
-                        onClick={() => toggleModule(mod.id, mod.mandatory)}
-                        className={`flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-start transition-all ${
-                          isEnabled
-                            ? 'border-primary bg-primary/6 shadow-2xs'
-                            : 'border-border/80 bg-card-subtle/30 opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-bold text-foreground">
-                            {mod.id}
-                          </span>
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-xs ${
-                              isEnabled
-                                ? 'bg-primary text-primary-foreground'
-                                : 'border border-border bg-card text-transparent'
-                            }`}
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                          </span>
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-muted-foreground leading-relaxed">
-                          {mod.description}
-                        </p>
-                        {mod.mandatory && (
-                          <span className="mt-2 inline-block text-[10px] font-semibold text-primary">
-                            Core Statutory Module
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="flex justify-end border-t border-border/70 pt-4">
+                <Button type="button" onClick={() => goToStep(2)}>
+                  Next: Bouquet of Preference Modules
+                  <ArrowRight className="ms-1.5 h-4 w-4" />
+                </Button>
               </div>
-            </fieldset>
-          </div>
+            </section>
+          )}
 
-          {/* Right 5 Columns: Share Classes, Entrance Fees & SACCO Rules */}
-          <div className="space-y-6 lg:col-span-5">
-            <fieldset className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5">
+          {/* STEP 2: Bouquet of Preference Operational Modules */}
+          {currentStep === 2 && (
+            <section
+              aria-labelledby="setup-step-2-heading"
+              className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+                    Step 2 of 3 · Bouquet of Preference
+                  </span>
+                  <h3
+                    id="setup-step-2-heading"
+                    ref={stepHeadingRef}
+                    tabIndex={-1}
+                    className="mt-0.5 text-base font-semibold text-foreground focus:outline-none"
+                  >
+                    Enable Operational Modules ({enabledModules.length} of{' '}
+                    {BOUQUET_MODULES.length} Active)
+                  </h3>
+                </div>
+                <Layers className="h-5 w-5 text-primary" />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {BOUQUET_MODULES.map((mod) => {
+                  const isEnabled = enabledModules.includes(mod.id);
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => toggleModule(mod.id, mod.mandatory)}
+                      className={`flex cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-start transition-all ${
+                        isEnabled
+                          ? 'border-primary bg-primary/6 shadow-2xs'
+                          : 'border-border/80 bg-card-subtle/30 opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-foreground">
+                          {mod.id}
+                        </span>
+                        <span
+                          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-xs ${
+                            isEnabled
+                              ? 'bg-primary text-primary-foreground'
+                              : 'border border-border bg-card text-transparent'
+                          }`}
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-muted-foreground leading-relaxed">
+                        {mod.description}
+                      </p>
+                      {mod.mandatory && (
+                        <span className="mt-2 inline-block text-[10px] font-semibold text-primary">
+                          Core Statutory Module
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => goToStep(1)}
+                >
+                  <ArrowLeft className="me-1.5 h-4 w-4" />
+                  Previous: Classification
+                </Button>
+                <Button type="button" onClick={() => goToStep(3)}>
+                  Next: Share Classes &amp; Thresholds
+                  <ArrowRight className="ms-1.5 h-4 w-4" />
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* STEP 3: Share Classes, Financial Thresholds & Save */}
+          {currentStep === 3 && (
+            <section
+              aria-labelledby="setup-step-3-heading"
+              className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5"
+            >
               <div className="flex items-center justify-between border-b border-border/70 pb-3">
                 <div>
                   <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
-                    2. Share Capital & Onboarding Rules
+                    Step 3 of 3 · Share Capital &amp; Onboarding Rules
                   </span>
-                  <h3 className="mt-0.5 text-base font-semibold text-foreground">
-                    Share Classes & Member Financial Thresholds
+                  <h3
+                    id="setup-step-3-heading"
+                    ref={stepHeadingRef}
+                    tabIndex={-1}
+                    className="mt-0.5 text-base font-semibold text-foreground focus:outline-none"
+                  >
+                    Share Classes, Member Financial Thresholds &amp; Confirm
                   </h3>
                 </div>
                 <Coins className="h-5 w-5 text-primary" />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label
                     htmlFor="ordinary-par-value"
@@ -541,8 +677,13 @@ export function CoopatrixSetupScreen() {
               <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-xs space-y-2">
                 <div className="flex items-center gap-2 font-bold text-foreground">
                   <Settings2 className="h-4 w-4 text-primary" />
-                  Computed Member Onboarding Requirement
+                  Configuration Summary &amp; Computed Onboarding Requirement
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Classification: <strong className="text-foreground">{cooperativeType}</strong> · Fiscal Year-End:{' '}
+                  <strong className="text-foreground">{fiscalMonth}</strong> · Active Modules:{' '}
+                  <strong className="text-foreground">{enabledModules.length}</strong>
+                </p>
                 <div className="divide-y divide-border/70">
                   <div className="flex justify-between py-1.5">
                     <span className="text-muted-foreground">
@@ -564,7 +705,7 @@ export function CoopatrixSetupScreen() {
                   </div>
                   <div className="flex justify-between py-1.5">
                     <span className="text-muted-foreground">
-                      Statutory Entrance & Passbook Fee
+                      Statutory Entrance &amp; Passbook Fee
                     </span>
                     <span className="font-mono font-semibold text-foreground">
                       {formatCurrency(
@@ -589,20 +730,31 @@ export function CoopatrixSetupScreen() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 pt-1">
-                <Button type="submit" className="w-full">
-                  <Save className="me-1.5 h-4 w-4" />
-                  Save Cooperative Setup & Share Classes
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => goToStep(2)}
+                >
+                  <ArrowLeft className="me-1.5 h-4 w-4" />
+                  Previous: Bouquet Modules
                 </Button>
-                <Button asChild variant="outline" className="w-full">
-                  <Link href="/coopatrix/membership">
-                    <CheckCircle2 className="me-1.5 h-4 w-4 text-primary" />
-                    Onboard Members with These Share Rules →
-                  </Link>
-                </Button>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button asChild variant="outline">
+                    <Link href="/coopatrix/membership">
+                      <CheckCircle2 className="me-1.5 h-4 w-4 text-primary" />
+                      Onboard Members →
+                    </Link>
+                  </Button>
+                  <Button type="submit">
+                    <Save className="me-1.5 h-4 w-4" />
+                    Save Cooperative Setup &amp; Share Classes
+                  </Button>
+                </div>
               </div>
-            </fieldset>
-          </div>
+            </section>
+          )}
         </form>
       </div>
     </RequirePermission>

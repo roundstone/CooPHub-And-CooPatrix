@@ -24,3 +24,6 @@ export * from './components/countries-screen';
 export * from './components/geographies-screen';
 export * from './components/banks-screen';
 export * from './components/configurable-values-screen';
+export * from './components/report-builder-screen';
+export * from './components/third-party-sandbox-screen';
+export * from './components/help-centre-screen';

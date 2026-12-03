@@ -29,6 +29,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  OtpAuthorisationModal,
   PageHeader,
   type PrintableArtifactMetadata,
   PrintableDocumentModal,
@@ -63,6 +64,7 @@ export function DividendsEngineScreen() {
 
   const [rateInput, setRateInput] = React.useState<number>(dividendRatePercent);
   const [printModalOpen, setPrintModalOpen] = React.useState(false);
+  const [dividendOtpOpen, setDividendOtpOpen] = React.useState(false);
 
   const netAuditedSurplusNaira = 14850000;
   const statutoryReserve25 = Math.round(netAuditedSurplusNaira * 0.25);
@@ -335,7 +337,7 @@ export function DividendsEngineScreen() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                onClick={handleDisburseAll}
+                onClick={() => setDividendOtpOpen(true)}
                 disabled={allDisbursed}
                 className="h-10"
               >
@@ -347,7 +349,7 @@ export function DividendsEngineScreen() {
                 ) : (
                   <>
                     <Send className="me-1.5 h-4 w-4" />
-                    Execute Dividend Payout ({formatCurrency(totalMemberPayout, activeCountry.currencySymbol, 0)})
+                    Execute Dividend Payout via 2FA OTP ({formatCurrency(totalMemberPayout, activeCountry.currencySymbol, 0)})
                   </>
                 )}
               </Button>
@@ -490,6 +492,15 @@ export function DividendsEngineScreen() {
           open={printModalOpen}
           onOpenChange={setPrintModalOpen}
           artifact={dividendScheduleArtifact}
+        />
+
+        <OtpAuthorisationModal
+          open={dividendOtpOpen}
+          onOpenChange={setDividendOtpOpen}
+          title="Authorize Year-End Dividend Batch Disbursement (2FA OTP)"
+          recipientDescription="Society President & Treasurer Dual-Mandate (+234 803 ••• 0501)"
+          actionLabel={`Verify OTP & Post ${formatCurrency(totalMemberPayout, activeCountry.currencySymbol, 0)}`}
+          onAuthorised={() => handleDisburseAll()}
         />
       </div>
     </RequirePermission>

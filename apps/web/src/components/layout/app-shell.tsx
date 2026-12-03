@@ -35,6 +35,7 @@ import {
   Scale,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Sun,
   UserCheck,
@@ -101,6 +102,7 @@ const MODULE_ICONS: Record<string, React.ReactNode> = {
   'nav-mh': <ShoppingBag className="h-4 w-4 shrink-0" />,
   'nav-nf': <FolderKanban className="h-4 w-4 shrink-0" />,
   'nav-reports': <BarChart3 className="h-4 w-4 shrink-0" />,
+  'nav-third-party': <ShieldCheck className="h-4 w-4 shrink-0" />,
   'nav-admin': <Settings className="h-4 w-4 shrink-0" />,
   'nav-help': <HelpCircle className="h-4 w-4 shrink-0" />,
 };
@@ -122,7 +124,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setActiveCountry,
     setActiveState,
     setActiveCooperativeType,
+    activeCooperativeHierarchy,
     setActiveBranch,
+    hydrateContextScope,
   } = useContextScopeStore();
   const {
     sidebarCollapsed,
@@ -138,6 +142,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { isOnline, pendingQueueCount, setOnlineStatus, triggerManualSync } =
     useOfflineSyncStore();
   const { hasAnyPermission, isCoopatrixModuleEnabled } = usePermissions();
+
+  // Hydrate persisted platform context & sync with route prefix (/coopatrix vs /coophub)
+  React.useEffect(() => {
+    hydrateContextScope(pathname);
+  }, [hydrateContextScope, pathname]);
 
   // Ensure Light mode is the default and synchronize Zustand state with DOM on mount
   React.useEffect(() => {
@@ -200,10 +209,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [activePlatform, hasAnyPermission, isCoopatrixModuleEnabled, user.role]);
 
   const primaryDomainItems = visibleNavItems.filter(
-    (i) => i.id !== 'nav-reports' && i.id !== 'nav-admin' && i.id !== 'nav-help',
+    (i) =>
+      i.id !== 'nav-reports' &&
+      i.id !== 'nav-third-party' &&
+      i.id !== 'nav-admin' &&
+      i.id !== 'nav-help',
   );
   const systemSharedItems = visibleNavItems.filter(
-    (i) => i.id === 'nav-reports' || i.id === 'nav-admin' || i.id === 'nav-help',
+    (i) =>
+      i.id === 'nav-reports' ||
+      i.id === 'nav-third-party' ||
+      i.id === 'nav-admin' ||
+      i.id === 'nav-help',
   );
 
   const handleSignOut = () => {
@@ -679,18 +696,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="text-xs font-medium text-foreground">
                     Active Cooperative Branch
                   </span>
-                  <Select value={activeBranchId} onValueChange={setActiveBranch}>
-                    <SelectTrigger aria-label="Active Cooperative Branch">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SEED_COOPERATIVE_BRANCHES.map((br) => (
-                        <SelectItem key={br.id} value={br.id}>
-                          {br.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {activeCooperativeHierarchy === 'UNION' ||
+                  user.role === 'UNION_CLUSTER_MANAGER' ? (
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+                      <p className="font-semibold">
+                        Union Legal Tenant Isolation Active
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed">
+                        Affiliated primary societies within a Secondary Union are
+                        ring-fenced legal entities with separate accounts and
+                        officer logins. Cross-switching into primary society
+                        ledgers from a Union session is blocked by governance
+                        policy.
+                      </p>
+                    </div>
+                  ) : (
+                    <Select value={activeBranchId} onValueChange={setActiveBranch}>
+                      <SelectTrigger aria-label="Active Cooperative Branch">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SEED_COOPERATIVE_BRANCHES.map((br) => (
+                          <SelectItem key={br.id} value={br.id}>
+                            {br.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
               </>
             )}

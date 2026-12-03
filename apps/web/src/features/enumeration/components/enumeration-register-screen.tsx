@@ -39,6 +39,7 @@ import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import {
+  deriveCooperativeGovernanceMeta,
   type KadunaCooperativeRecord,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
@@ -160,6 +161,12 @@ export function EnumerationRegisterScreen() {
         actions={
           canCreateEntry ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coophub/enumeration/workbench">
+                  <ShieldCheck className="me-1.5 h-4 w-4 text-primary" />
+                  Data Clerk OCR &amp; DB Governance
+                </Link>
+              </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href="/coophub/enumeration/import">
                   <FileSpreadsheet className="me-1.5 h-4 w-4 text-primary" />
@@ -477,17 +484,32 @@ export function EnumerationRegisterScreen() {
                           </p>
                         </td>
                         <td className="py-3.5 ps-2 pe-3">
-                          <StatusBadge
-                            label={coop.enumerationStatus}
-                            tone={
-                              coop.enumerationStatus === 'Enumerated & Verified'
-                                ? 'success'
-                                : 'info'
-                            }
-                          />
-                          <p className="mt-1 text-[10px] text-muted-foreground">
-                            {coop.captureChannel}
-                          </p>
+                          {(() => {
+                            const govMeta = deriveCooperativeGovernanceMeta(coop);
+                            return (
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <StatusBadge
+                                    label={govMeta.lifecycleStatus}
+                                    tone={
+                                      govMeta.lifecycleStatus === 'Active'
+                                        ? 'success'
+                                        : govMeta.lifecycleStatus ===
+                                            'Enumerated / Provisional'
+                                          ? 'info'
+                                          : 'warning'
+                                    }
+                                  />
+                                  <span className="inline-flex items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                                    {govMeta.ratingGrade}
+                                  </span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground">
+                                  {govMeta.kycStage} · {coop.captureChannel}
+                                </p>
+                              </div>
+                            );
+                          })()}
                         </td>
                       </tr>
                     );

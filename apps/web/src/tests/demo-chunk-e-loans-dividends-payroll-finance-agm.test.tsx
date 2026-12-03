@@ -163,6 +163,15 @@ describe('Kaduna Demo Chunk E — Loans, Year-End Dividends, HR/Payroll, Finance
 
     const voteButtons = screen.getAllByRole('button', { name: /Vote Yes/i });
     fireEvent.click(voteButtons[1]);
+
+    // Confirm 2FA OTP modal opens and casts vote upon verification
+    const autoFillBtn = screen.getByRole('button', { name: /Auto-fill code/i });
+    fireEvent.click(autoFillBtn);
+    const verifyCastBtn = screen.getByRole('button', {
+      name: /Verify OTP & Cast/i,
+    });
+    fireEvent.click(verifyCastBtn);
+
     expect(
       useKadunaDemoStore.getState().agmResolutions[1].userCastChoice,
     ).toBe('Yes');

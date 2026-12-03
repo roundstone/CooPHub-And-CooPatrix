@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
+  OtpAuthorisationModal,
   PageHeader,
   type PrintableArtifactMetadata,
   PrintableDocumentModal,
@@ -60,6 +61,11 @@ export function AgmEvotingScreen() {
   );
 
   const [printModalOpen, setPrintModalOpen] = React.useState(false);
+  const [pendingVote, setPendingVote] = React.useState<{
+    resolutionId: string;
+    code: string;
+    choice: 'Yes' | 'No' | 'Abstain';
+  } | null>(null);
 
   const totalEligibleMembers = activeCoop?.totalMembers ?? 196;
   const totalBallotsCast = Math.max(
@@ -281,10 +287,11 @@ export function AgmEvotingScreen() {
                             size="sm"
                             variant={isSelected ? 'default' : 'outline'}
                             onClick={() => {
-                              castAgmVote(res.id, choice);
-                              toast.success(
-                                `Recorded "${choice}" e-vote for ${res.code}. Live tally updated.`,
-                              );
+                              setPendingVote({
+                                resolutionId: res.id,
+                                code: res.code,
+                                choice,
+                              });
                             }}
                             className="h-8 px-3 text-xs"
                           >
@@ -390,6 +397,32 @@ export function AgmEvotingScreen() {
           open={printModalOpen}
           onOpenChange={setPrintModalOpen}
           artifact={agmNoticeArtifact}
+        />
+
+        <OtpAuthorisationModal
+          open={Boolean(pendingVote)}
+          onOpenChange={(open) => {
+            if (!open) setPendingVote(null);
+          }}
+          title="Cooperator Ballot Verification (One-Member-One-Vote OTP)"
+          recipientDescription="Verified Cooperator Phone (+234 803 ••• 0601)"
+          actionLabel={
+            pendingVote
+              ? `Verify OTP & Cast "${pendingVote.choice}" on ${pendingVote.code}`
+              : 'Verify OTP & Cast Ballot'
+          }
+          onAuthorised={() => {
+            if (!pendingVote) return;
+            castAgmVote(pendingVote.resolutionId, pendingVote.choice);
+            const receiptHash = `AGM-${pendingVote.code}-${Math.floor(100000 + Math.random() * 899999)}`;
+            toast.success(
+              `Verified "${pendingVote.choice}" ballot recorded for ${pendingVote.code}.`,
+              {
+                description: `Tamper-evident Voter Receipt: ${receiptHash}`,
+              },
+            );
+            setPendingVote(null);
+          }}
         />
       </div>
     </RequirePermission>

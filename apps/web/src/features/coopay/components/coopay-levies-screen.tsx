@@ -45,6 +45,8 @@ import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import {
   type KadunaLevyInvoice,
+  PAYMENT_REJECTION_REASONS,
+  type PaymentRejectionCode,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
 import {
@@ -62,6 +64,8 @@ function getInvoiceTone(
       return 'success';
     case 'Bank Teller Evidence Uploaded':
       return 'info';
+    case 'Rejected — Re-upload Required':
+      return 'danger';
     default:
       return 'warning';
   }
@@ -91,7 +95,15 @@ export function CoopayLeviesScreen() {
     payLevyInvoice,
     createLevyInvoice,
     verifyTellerInvoice,
+    rejectLevyInvoice,
+    reuploadLevyEvidence,
   } = useKadunaDemoStore();
+
+  const [rejectReasonCode, setRejectReasonCode] =
+    React.useState<PaymentRejectionCode>('R01');
+  const [rejectRemarks, setRejectRemarks] = React.useState('');
+  const [reuploadTellerRef, setReuploadTellerRef] =
+    React.useState('FBN-KD-2026-SUPP-01');
 
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<string>('ALL');
@@ -635,6 +647,12 @@ export function CoopayLeviesScreen() {
                 <SelectItem value="Bank Teller Evidence Uploaded">
                   Bank Teller Evidence Uploaded
                 </SelectItem>
+                <SelectItem value="Rejected — Re-upload Required">
+                  Rejected — Re-upload Required
+                </SelectItem>
+                <SelectItem value="Short-Paid — Supplementary Required">
+                  Short-Paid — Supplementary Required
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -985,22 +1003,150 @@ export function CoopayLeviesScreen() {
                     </div>
 
                     {canVerifyPayments ? (
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          verifyTellerInvoice(selectedInvoice.id);
-                          toast.success(
-                            `Verified bank teller evidence for ${selectedInvoice.invoiceNumber} and issued Official CooPay Receipt!`,
-                          );
-                        }}
-                        className="w-full"
-                      >
-                        <ShieldCheck className="me-1.5 h-4 w-4" />
-                        Confirm Bank Settlement & Issue Official Receipt
-                      </Button>
+                      <div className="space-y-3">
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            verifyTellerInvoice(selectedInvoice.id);
+                            toast.success(
+                              `Verified bank teller evidence for ${selectedInvoice.invoiceNumber} and issued Official CooPay Receipt!`,
+                            );
+                          }}
+                          className="w-full"
+                        >
+                          <ShieldCheck className="me-1.5 h-4 w-4" />
+                          Confirm Bank Settlement & Issue Official Receipt
+                        </Button>
+
+                        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 space-y-2.5">
+                          <p className="text-xs font-semibold text-destructive">
+                            Accounts / Revenue Rejection Desk (Reason Code Mandatory)
+                          </p>
+                          <Select
+                            value={rejectReasonCode}
+                            onValueChange={(v) =>
+                              setRejectReasonCode(v as PaymentRejectionCode)
+                            }
+                          >
+                            <SelectTrigger
+                              aria-label="Rejection Reason Code"
+                              className="h-8 bg-card text-xs"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {(
+                                Object.entries(PAYMENT_REJECTION_REASONS) as Array<
+                                  [PaymentRejectionCode, string]
+                                >
+                              ).map(([code, label]) => (
+                                <SelectItem key={code} value={code}>
+                                  {code}: {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <Input
+                            value={rejectRemarks}
+                            onChange={(e) => setRejectRemarks(e.target.value)}
+                            placeholder="Optional officer remarks for the cooperative..."
+                            className="h-8 bg-card text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            className="w-full text-xs"
+                            onClick={() => {
+                              rejectLevyInvoice(
+                                selectedInvoice.id,
+                                rejectReasonCode,
+                                rejectRemarks,
+                                rejectReasonCode === 'R03',
+                              );
+                              setRejectRemarks('');
+                              toast.warning(
+                                rejectReasonCode === 'R03'
+                                  ? `Flagged ${selectedInvoice.invoiceNumber} as Short-Paid — Supplementary receipt requested.`
+                                  : `Rejected payment evidence (${rejectReasonCode}) — Cooperative notified to re-upload.`,
+                              );
+                            }}
+                          >
+                            {rejectReasonCode === 'R03'
+                              ? 'Flag Short-Paid & Request Supplementary Balance'
+                              : `Reject Evidence (${rejectReasonCode}) & Request Re-Upload`}
+                          </Button>
+                        </div>
+                      </div>
                     ) : (
                       <p className="rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
-                        Awaiting Treasury Officer / Area Officer verification of uploaded teller slip.
+                        Awaiting Accounts / Revenue Officer verification of uploaded teller slip.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Case D: Rejected or Short-Paid -> Re-Upload / Supplementary Evidence Flow */}
+                {(selectedInvoice.status === 'Rejected — Re-upload Required' ||
+                  selectedInvoice.status ===
+                    'Short-Paid — Supplementary Required') && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-xs space-y-1.5">
+                      <p className="font-bold text-destructive">
+                        {selectedInvoice.status}
+                        {selectedInvoice.rejectionReasonCode
+                          ? ` (${selectedInvoice.rejectionReasonCode})`
+                          : ''}
+                      </p>
+                      <p className="text-foreground">
+                        {selectedInvoice.rejectionRemarks ||
+                          'Payment evidence requires correction before Treasury clearance.'}
+                      </p>
+                      {selectedInvoice.shortfallBalanceNaira && (
+                        <p className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
+                          Outstanding Supplementary Balance:{' '}
+                          {formatCurrency(
+                            selectedInvoice.shortfallBalanceNaira,
+                            activeCountry.currencySymbol,
+                            0,
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    {canPayLevies ? (
+                      <div className="space-y-3 rounded-xl border border-border bg-card-subtle/40 p-3.5">
+                        <p className="text-xs font-semibold text-foreground">
+                          Re-Upload Corrected / Supplementary Bank Teller Slip
+                        </p>
+                        <Input
+                          value={reuploadTellerRef}
+                          onChange={(e) => setReuploadTellerRef(e.target.value)}
+                          placeholder="New Bank Teller / Remita Reference Number"
+                          className="h-8 bg-card font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="w-full"
+                          onClick={() => {
+                            reuploadLevyEvidence(
+                              selectedInvoice.id,
+                              selectedBankName,
+                              reuploadTellerRef,
+                            );
+                            toast.success(
+                              `Re-uploaded corrected teller evidence (${reuploadTellerRef}) for Accounts verification.`,
+                            );
+                          }}
+                        >
+                          <UploadCloud className="me-1.5 h-3.5 w-3.5" />
+                          Submit Corrected / Supplementary Payment Evidence
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="rounded-lg border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
+                        Waiting for Cooperative Society to upload corrected or supplementary bank receipt.
                       </p>
                     )}
                   </div>

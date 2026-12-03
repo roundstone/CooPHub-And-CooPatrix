@@ -77,9 +77,30 @@ export interface BankRecord {
   isActive: boolean;
 }
 
-export interface GeographicScope {
+export type RegulatorOrgUnitType =
+  | 'REGIONAL_BUREAU'
+  | 'ZONE_OFFICE'
+  | 'DISTRICT_AREA_OFFICE';
+
+export interface RegulatorOrgUnit {
+  id: string;
   countryId: string;
   stateId?: string;
+  parentOrgUnitId?: string;
+  type: RegulatorOrgUnitType;
+  code: string;
+  name: string;
+  headquartersLocation: string;
+  coordinatorName?: string;
+  coveredLgaIds: string[];
+  isActive: boolean;
+}
+
+export interface GeographicScope {
+  countryId: string;
+  regionalBureauId?: string;
+  stateId?: string;
+  zoneOfficeId?: string;
   lgaId?: string;
   wardId?: string;
 }

@@ -73,6 +73,7 @@ export function MembershipDirectoryScreen() {
     savingsTransactions,
     loans,
     addMember,
+    verifyMemberKyc,
   } = useKadunaDemoStore();
 
   const activeCoop = React.useMemo(
@@ -252,7 +253,7 @@ export function MembershipDirectoryScreen() {
       occupation,
       nationalIdNin,
       bvnMasked,
-      kycStatus: 'Verified',
+      kycStatus: 'KYC Registered',
       entranceFeePaidNaira: coopatrixSetup.entranceFeeNaira,
       sharesSubscribedCount: Number(sharesCount),
       shareCapitalNaira: computedShareCapitalNaira,
@@ -844,8 +845,18 @@ export function MembershipDirectoryScreen() {
                                   {member.fullName}
                                 </span>
                                 <StatusBadge
-                                  label={member.kycStatus}
-                                  tone="success"
+                                  label={
+                                    member.kycStatus === 'Verified' ||
+                                    member.kycStatus === 'KYC Verified'
+                                      ? 'KYC Verified'
+                                      : 'KYC Registered'
+                                  }
+                                  tone={
+                                    member.kycStatus === 'Verified' ||
+                                    member.kycStatus === 'KYC Verified'
+                                      ? 'success'
+                                      : 'warning'
+                                  }
                                 />
                               </div>
                               <p className="mt-0.5 font-mono text-[11px] text-primary">
@@ -899,9 +910,42 @@ export function MembershipDirectoryScreen() {
                           {selectedMember.memberNumber}
                         </span>
                         <StatusBadge
-                          label={`KYC ${selectedMember.kycStatus}`}
-                          tone="success"
+                          label={
+                            selectedMember.kycStatus === 'Verified' ||
+                            selectedMember.kycStatus === 'KYC Verified'
+                              ? 'KYC Verified'
+                              : 'KYC Registered (Pending Verification)'
+                          }
+                          tone={
+                            selectedMember.kycStatus === 'Verified' ||
+                            selectedMember.kycStatus === 'KYC Verified'
+                              ? 'success'
+                              : 'warning'
+                          }
                         />
+                        {selectedMember.kycStatus !== 'Verified' &&
+                          selectedMember.kycStatus !== 'KYC Verified' &&
+                          canOnboardMember && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() => {
+                                verifyMemberKyc(selectedMember.id);
+                                toast.success(
+                                  `KYC Verified for ${selectedMember.fullName} (${selectedMember.memberNumber})`,
+                                  {
+                                    description:
+                                      'Member is now cleared for full loan disbursements, dividends, and AGM voting.',
+                                  },
+                                );
+                              }}
+                            >
+                              <ShieldCheck className="me-1 h-3 w-3" />
+                              Complete KYC Verification
+                            </Button>
+                          )}
                         <span className="text-xs text-muted-foreground">
                           Joined{' '}
                           {formatDisplayDate(

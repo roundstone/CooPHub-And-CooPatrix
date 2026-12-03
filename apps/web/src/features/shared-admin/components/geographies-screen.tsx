@@ -27,6 +27,14 @@ import { Label } from '@/components/ui/label';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { pluralizeAddressLabel } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import type { RegulatorOrgUnit, RegulatorOrgUnitType } from '@/types';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { AdminSectionNav } from './admin-section-nav';
 import {
   areaOfficeAssignmentSchema,
@@ -39,9 +47,73 @@ import {
 } from '../hooks/use-reference-config';
 import { NIGERIA_38_REGISTRATION_UNITS_LIST } from '../mocks/reference-config.mock';
 
+const INITIAL_REGULATOR_ORG_UNITS: RegulatorOrgUnit[] = [
+  {
+    id: 'ORG-NG-NW',
+    countryId: 'NG',
+    type: 'REGIONAL_BUREAU',
+    code: 'RB-NW',
+    name: 'North-West Regional Cooperative Bureau',
+    headquartersLocation: 'Kaduna Federal Secretariat Complex',
+    coordinatorName: 'Alhaji Bello Turaki (Regional Bureau Director)',
+    coveredLgaIds: ['NG-KD-NORTH', 'NG-KD-SOUTH', 'NG-KD-ZARIA', 'NG-KD-SABON', 'NG-KD-CHIKUN', 'NG-KD-IGABI', 'NG-KD-JEMAA'],
+    isActive: true,
+  },
+  {
+    id: 'ORG-KD-Z1',
+    countryId: 'NG',
+    stateId: 'NG-KD',
+    parentOrgUnitId: 'ORG-NG-NW',
+    type: 'ZONE_OFFICE',
+    code: 'ZN-KD-C',
+    name: 'Kaduna Central Zone Office',
+    headquartersLocation: 'Independence Way, Kaduna',
+    coordinatorName: 'Alhaji Nuhu Bamalli (Zonal Coordinator)',
+    coveredLgaIds: ['NG-KD-NORTH', 'NG-KD-SOUTH', 'NG-KD-CHIKUN', 'NG-KD-IGABI'],
+    isActive: true,
+  },
+  {
+    id: 'ORG-KD-Z2',
+    countryId: 'NG',
+    stateId: 'NG-KD',
+    parentOrgUnitId: 'ORG-NG-NW',
+    type: 'ZONE_OFFICE',
+    code: 'ZN-KD-N',
+    name: 'Kaduna North (Zaria) Zone Office',
+    headquartersLocation: 'Tudun Wada, Zaria',
+    coordinatorName: 'Dr. Halima Sani (Zonal Coordinator)',
+    coveredLgaIds: ['NG-KD-ZARIA', 'NG-KD-SABON'],
+    isActive: true,
+  },
+  {
+    id: 'ORG-KD-Z3',
+    countryId: 'NG',
+    stateId: 'NG-KD',
+    parentOrgUnitId: 'ORG-NG-NW',
+    type: 'ZONE_OFFICE',
+    code: 'ZN-KD-S',
+    name: 'Kaduna South (Kafanchan) Zone Office',
+    headquartersLocation: 'Kafanchan Secretariat, Jema’a',
+    coordinatorName: 'Mr. Luka Bonnet (Zonal Coordinator)',
+    coveredLgaIds: ['NG-KD-JEMAA'],
+    isActive: true,
+  },
+  {
+    id: 'ORG-NG-SW',
+    countryId: 'NG',
+    type: 'REGIONAL_BUREAU',
+    code: 'RB-SW',
+    name: 'South-West Regional Cooperative Bureau',
+    headquartersLocation: 'Alausa, Ikeja, Lagos',
+    coordinatorName: 'Mrs. Folake Balogun (Regional Coordinator)',
+    coveredLgaIds: ['NG-LA-IKEJA', 'NG-LA-ETI', 'NG-LA-IKORODU'],
+    isActive: true,
+  },
+];
+
 /**
  * Screen SH-11: Regions, LGAs, Wards & Area Office / CAO Assignments
- * Spec Ref: Document 1 — Screen SH-11 (Country -> State/Region -> LGA/County -> Ward drill-down tree,
+ * Spec Ref: Document 1 — Screen SH-11 (Country -> Regional Bureau -> State/Region -> Zone Office -> LGA/County -> Ward drill-down tree,
  * Nigeria's 38 registration units, Area Office, State Dept CAO, and Federation Cooperative Officer assignment)
  */
 export function GeographiesScreen() {
@@ -54,12 +126,17 @@ export function GeographiesScreen() {
   const addWardMutation = useAddWardMutation();
 
   const [selectedStateId, setSelectedStateId] = React.useState<string>(
-    activeGlobalStateId ?? 'NG-LA',
+    activeGlobalStateId ?? 'NG-KD',
   );
-  const [selectedLgaId, setSelectedLgaId] = React.useState<string>('NG-LA-IKEJA');
+  const [selectedLgaId, setSelectedLgaId] = React.useState<string>('NG-KD-NORTH');
   const [searchTerm, setSearchTerm] = React.useState('');
   const [newWardName, setNewWardName] = React.useState('');
   const [showAll38UnitsBanner, setShowAll38UnitsBanner] = React.useState(false);
+  const [orgUnits, setOrgUnits] = React.useState<RegulatorOrgUnit[]>(INITIAL_REGULATOR_ORG_UNITS);
+  const [newOrgType, setNewOrgType] = React.useState<RegulatorOrgUnitType>('ZONE_OFFICE');
+  const [newOrgName, setNewOrgName] = React.useState('');
+  const [newOrgHq, setNewOrgHq] = React.useState('');
+  const [newOrgCoordinator, setNewOrgCoordinator] = React.useState('');
 
   const form = useForm<AreaOfficeAssignmentValues>({
     resolver: zodResolver(areaOfficeAssignmentSchema),
@@ -648,6 +725,155 @@ export function GeographiesScreen() {
           </Card>
         </div>
       )}
+
+      {/* Regulator Line Organisational Units: Regional Bureaus & Zone Offices */}
+      <Card>
+        <CardHeader className="pb-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+            Supervisory Organisational Units
+          </p>
+          <CardTitle className="text-base">
+            Regional Bureaus &amp; Zone Offices ({currentCountry.name})
+          </CardTitle>
+          <CardDescription>
+            Regional Bureaus and Zone Offices are geographical organisational units that scope supervisory roles (such as Zonal Coordinators and Regional Directors) across clusters of {level2Plural}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {orgUnits
+              .filter(
+                (u) =>
+                  u.countryId === currentCountry.id &&
+                  (!u.stateId || u.stateId === activeState?.id),
+              )
+              .map((unit) => (
+                <div
+                  key={unit.id}
+                  className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge
+                      variant={
+                        unit.type === 'REGIONAL_BUREAU' ? 'default' : 'secondary'
+                      }
+                    >
+                      {unit.type === 'REGIONAL_BUREAU'
+                        ? 'Regional Bureau'
+                        : unit.type === 'ZONE_OFFICE'
+                          ? 'Zone Office'
+                          : 'Area Office'}
+                    </Badge>
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {unit.code}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {unit.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground flex items-center gap-1">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    {unit.headquartersLocation}
+                  </p>
+                  {unit.coordinatorName && (
+                    <p className="text-xs text-foreground/85 flex items-center gap-1">
+                      <ShieldCheck className="h-3 w-3 shrink-0 text-emerald-600" />
+                      {unit.coordinatorName}
+                    </p>
+                  )}
+                  <p className="font-mono text-[11px] text-muted-foreground pt-1">
+                    Covers {unit.coveredLgaIds.length} {level2Plural}
+                  </p>
+                </div>
+              ))}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newOrgName.trim() || !newOrgHq.trim()) return;
+              const prefix =
+                newOrgType === 'REGIONAL_BUREAU' ? 'RB' : 'ZN';
+              const created: RegulatorOrgUnit = {
+                id: `ORG-${Date.now()}`,
+                countryId: currentCountry.id,
+                stateId:
+                  newOrgType === 'REGIONAL_BUREAU'
+                    ? undefined
+                    : activeState?.id,
+                type: newOrgType,
+                code: `${prefix}-${Math.floor(100 + Math.random() * 900)}`,
+                name: newOrgName.trim(),
+                headquartersLocation: newOrgHq.trim(),
+                coordinatorName: newOrgCoordinator.trim() || undefined,
+                coveredLgaIds: activeLga ? [activeLga.id] : [],
+                isActive: true,
+              };
+              setOrgUnits((prev) => [...prev, created]);
+              setNewOrgName('');
+              setNewOrgHq('');
+              setNewOrgCoordinator('');
+              toast.success(`Created ${created.name}`, {
+                description: `Registered as an active ${
+                  newOrgType === 'REGIONAL_BUREAU'
+                    ? 'Regional Bureau'
+                    : 'Zone Office'
+                } under ${currentCountry.name}.`,
+              });
+            }}
+            className="grid grid-cols-1 gap-3 rounded-xl border border-dashed border-border p-3.5 sm:grid-cols-12 sm:items-end"
+          >
+            <div className="sm:col-span-3 space-y-1">
+              <Label htmlFor="new-org-type">Unit Type</Label>
+              <Select
+                value={newOrgType}
+                onValueChange={(v) => setNewOrgType(v as RegulatorOrgUnitType)}
+              >
+                <SelectTrigger id="new-org-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="REGIONAL_BUREAU">Regional Bureau</SelectItem>
+                  <SelectItem value="ZONE_OFFICE">Zone Office</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="sm:col-span-3 space-y-1">
+              <Label htmlFor="new-org-name">Organisational Unit Name</Label>
+              <Input
+                id="new-org-name"
+                value={newOrgName}
+                onChange={(e) => setNewOrgName(e.target.value)}
+                placeholder="e.g. Birnin Gwari Zone Office"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <Label htmlFor="new-org-hq">Office Location</Label>
+              <Input
+                id="new-org-hq"
+                value={newOrgHq}
+                onChange={(e) => setNewOrgHq(e.target.value)}
+                placeholder="Town / Secretariat"
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <Label htmlFor="new-org-coord">Coordinator (Optional)</Label>
+              <Input
+                id="new-org-coord"
+                value={newOrgCoordinator}
+                onChange={(e) => setNewOrgCoordinator(e.target.value)}
+                placeholder="Officer Name"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" size="sm" className="w-full">
+                <Plus className="h-3.5 w-3.5" />
+                Add Unit
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }
