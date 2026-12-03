@@ -161,6 +161,11 @@ export function CertificationRegistryScreen() {
         statusTone="success"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/coophub/certification/manage">
+                Re-Issue &amp; Templates
+              </Link>
+            </Button>
             {selectedCoop && (
               <>
                 <Button

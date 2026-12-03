@@ -162,6 +162,16 @@ export function EnumerationRegisterScreen() {
           canCreateEntry ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline" size="sm">
+                <Link href="/coophub/enumeration/field-builder">
+                  Field Builder
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coophub/enumeration/distribution">
+                  Distribute Form
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/coophub/enumeration/workbench">
                   <ShieldCheck className="me-1.5 h-4 w-4 text-primary" />
                   Data Clerk OCR &amp; DB Governance
