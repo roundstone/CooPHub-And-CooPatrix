@@ -8,36 +8,36 @@
 :root {
   color-scheme: light dark;
 
-  /* Base Canvas & Surface Tokens — Warm Alabaster Stone */
-  --background: oklch(0.978 0.004 165);
-  --foreground: oklch(0.18 0.02 255);
-  --card: oklch(1.0 0 0);
-  --card-foreground: oklch(0.18 0.02 255);
-  --card-subtle: oklch(0.962 0.006 165);
-  --popover: oklch(1.0 0 0);
-  --popover-foreground: oklch(0.18 0.02 255);
+  /* Base Canvas & Surface Tokens — Africoopers In-Tech Light Canvas */
+  --background: oklch(0.982 0.004 255);
+  --foreground: #08265C;
+  --card: #FFFFFF;
+  --card-foreground: #08265C;
+  --card-subtle: oklch(0.962 0.008 255);
+  --popover: #FFFFFF;
+  --popover-foreground: #08265C;
 
-  /* Default Platform Primary: CooPHuB Sovereign Forest Emerald */
-  --primary: oklch(0.51 0.13 163);
-  --primary-foreground: oklch(0.99 0.005 163);
-  --primary-deep: oklch(0.30 0.075 164);
-  --primary-muted: oklch(0.945 0.032 163);
+  /* Default Platform Primary: Africoopers In-Tech Deep Navy Blue (#08265C) */
+  --primary: #08265C;
+  --primary-foreground: #FFFFFF;
+  --primary-deep: #051738;
+  --primary-muted: oklch(0.945 0.024 258);
 
-  /* Secondary & Accents: Sovereign Harvest Gold & Terracotta */
-  --secondary: oklch(0.95 0.012 165);
-  --secondary-foreground: oklch(0.24 0.03 165);
-  --accent: oklch(0.95 0.025 163);
-  --accent-foreground: oklch(0.24 0.05 163);
-  --accent-gold: oklch(0.64 0.15 70);
-  --accent-gold-subtle: oklch(0.96 0.035 76);
+  /* Secondary & Accents: Africoopers In-Tech Vibrant Gold (#F4B400) */
+  --secondary: oklch(0.952 0.014 255);
+  --secondary-foreground: #08265C;
+  --accent: oklch(0.955 0.024 258);
+  --accent-foreground: #08265C;
+  --accent-gold: #F4B400;
+  --accent-gold-subtle: oklch(0.968 0.048 84);
   --accent-terracotta: oklch(0.55 0.16 42);
 
   /* Muted, Hairline Borders & 3:1 Accessible Input Boundaries */
-  --muted: oklch(0.952 0.005 255);
-  --muted-foreground: oklch(0.45 0.02 255);
-  --border: oklch(0.905 0.008 165);
-  --input: oklch(0.84 0.012 255);
-  --ring: oklch(0.51 0.13 163);
+  --muted: oklch(0.952 0.008 255);
+  --muted-foreground: oklch(0.45 0.03 258);
+  --border: oklch(0.90 0.012 255);
+  --input: oklch(0.84 0.016 255);
+  --ring: #08265C;
 
   /* Semantic Status Palette (6-State Domain Vocabulary) */
   --status-success-bg: oklch(0.962 0.035 162);
@@ -64,12 +64,12 @@
   --status-offline-border: oklch(0.85 0.075 295);
   --status-offline-fg: oklch(0.45 0.15 295);
 
-  /* Sidebar Vault Chrome — CooPHuB Deep Obsidian Forest */
-  --sidebar-bg: oklch(0.19 0.038 165);
-  --sidebar-fg: oklch(0.95 0.008 165);
-  --sidebar-muted: oklch(0.71 0.03 165);
-  --sidebar-accent: oklch(0.27 0.055 165);
-  --sidebar-border: oklch(0.26 0.04 165);
+  /* Sidebar Vault Chrome — Africoopers In-Tech Deep Navy Vault */
+  --sidebar-bg: #051738;
+  --sidebar-fg: oklch(0.96 0.008 255);
+  --sidebar-muted: oklch(0.74 0.035 255);
+  --sidebar-accent: #0B2F6E;
+  --sidebar-border: oklch(0.26 0.065 262);
 
   --destructive: oklch(0.53 0.19 22);
   --destructive-foreground: oklch(0.99 0 0);
@@ -86,59 +86,61 @@
   /* Fallback for OS dark mode only when explicit light mode is not active */
   @media (prefers-color-scheme: dark) {
     &:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) {
-      --background: oklch(0.14 0.012 165);
-      --foreground: oklch(0.96 0.008 255);
-      --card: oklch(0.185 0.015 165);
-      --card-foreground: oklch(0.96 0.008 255);
-      --card-subtle: oklch(0.22 0.016 165);
-      --popover: oklch(0.19 0.015 165);
-      --popover-foreground: oklch(0.96 0.008 255);
-      --primary: oklch(0.67 0.15 162);
-      --primary-foreground: oklch(0.14 0.03 162);
-      --secondary: oklch(0.24 0.018 165);
-      --secondary-foreground: oklch(0.92 0.01 165);
-      --muted: oklch(0.23 0.014 255);
-      --muted-foreground: oklch(0.69 0.018 255);
-      --border: oklch(0.265 0.018 165);
-      --input: oklch(0.32 0.02 255);
+      --background: oklch(0.145 0.028 262);
+      --foreground: oklch(0.965 0.006 255);
+      --card: oklch(0.19 0.034 262);
+      --card-foreground: oklch(0.965 0.006 255);
+      --card-subtle: oklch(0.225 0.038 262);
+      --popover: oklch(0.195 0.034 262);
+      --popover-foreground: oklch(0.965 0.006 255);
+      --primary: #F4B400;
+      --primary-foreground: #08265C;
+      --secondary: oklch(0.24 0.032 262);
+      --secondary-foreground: oklch(0.94 0.01 255);
+      --muted: oklch(0.235 0.03 262);
+      --muted-foreground: oklch(0.73 0.02 255);
+      --border: oklch(0.28 0.035 262);
+      --input: oklch(0.33 0.04 262);
+      --ring: #F4B400;
     }
   }
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --background: oklch(0.978 0.004 165);
-  --foreground: oklch(0.18 0.02 255);
-  --card: oklch(1.0 0 0);
-  --card-foreground: oklch(0.18 0.02 255);
-  --card-subtle: oklch(0.962 0.006 165);
-  --popover: oklch(1.0 0 0);
-  --popover-foreground: oklch(0.18 0.02 255);
-  --primary: oklch(0.51 0.13 163);
-  --primary-foreground: oklch(0.99 0.005 163);
-  --secondary: oklch(0.95 0.012 165);
-  --secondary-foreground: oklch(0.24 0.03 165);
-  --muted: oklch(0.952 0.005 255);
-  --muted-foreground: oklch(0.45 0.02 255);
-  --border: oklch(0.905 0.008 165);
-  --input: oklch(0.84 0.012 255);
+  --background: oklch(0.982 0.004 255);
+  --foreground: #08265C;
+  --card: #FFFFFF;
+  --card-foreground: #08265C;
+  --card-subtle: oklch(0.962 0.008 255);
+  --popover: #FFFFFF;
+  --popover-foreground: #08265C;
+  --primary: #08265C;
+  --primary-foreground: #FFFFFF;
+  --secondary: oklch(0.952 0.014 255);
+  --secondary-foreground: #08265C;
+  --muted: oklch(0.952 0.008 255);
+  --muted-foreground: oklch(0.45 0.03 258);
+  --border: oklch(0.90 0.012 255);
+  --input: oklch(0.84 0.016 255);
+  --ring: #08265C;
 }
 
-/* Coopatrix Operational Context Theme Override (Savannah Deep Teal + Harvest Gold) */
+/* Coopatrix Operational Context Theme Override (Deep Royal Navy + Vibrant Gold) */
 [data-platform="coopatrix"] {
-  --primary: oklch(0.50 0.105 186);
-  --primary-foreground: oklch(0.99 0.005 186);
-  --primary-deep: oklch(0.31 0.07 186);
-  --primary-muted: oklch(0.942 0.03 186);
-  --accent: oklch(0.945 0.025 186);
-  --accent-foreground: oklch(0.24 0.05 186);
-  --ring: oklch(0.50 0.105 186);
+  --primary: #0D3478;
+  --primary-foreground: #FFFFFF;
+  --primary-deep: #071F4A;
+  --primary-muted: oklch(0.942 0.026 255);
+  --accent: oklch(0.95 0.025 255);
+  --accent-foreground: #08265C;
+  --ring: #0D3478;
 
-  --sidebar-bg: oklch(0.19 0.035 190);
-  --sidebar-fg: oklch(0.95 0.008 190);
-  --sidebar-muted: oklch(0.71 0.028 190);
-  --sidebar-accent: oklch(0.27 0.052 190);
-  --sidebar-border: oklch(0.26 0.038 190);
+  --sidebar-bg: #061A3D;
+  --sidebar-fg: oklch(0.96 0.008 255);
+  --sidebar-muted: oklch(0.74 0.035 255);
+  --sidebar-accent: #103A82;
+  --sidebar-border: oklch(0.27 0.065 258);
 }
 
 /* Dark Mode Surface & Token Overrides */
@@ -146,31 +148,31 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --background: oklch(0.14 0.012 165);
-  --foreground: oklch(0.96 0.008 255);
-  --card: oklch(0.185 0.015 165);
-  --card-foreground: oklch(0.96 0.008 255);
-  --card-subtle: oklch(0.22 0.016 165);
-  --popover: oklch(0.19 0.015 165);
-  --popover-foreground: oklch(0.96 0.008 255);
+  --background: oklch(0.145 0.028 262);
+  --foreground: oklch(0.965 0.006 255);
+  --card: oklch(0.19 0.034 262);
+  --card-foreground: oklch(0.965 0.006 255);
+  --card-subtle: oklch(0.225 0.038 262);
+  --popover: oklch(0.195 0.034 262);
+  --popover-foreground: oklch(0.965 0.006 255);
 
-  --primary: oklch(0.67 0.15 162);
-  --primary-foreground: oklch(0.14 0.03 162);
-  --primary-deep: oklch(0.45 0.11 162);
-  --primary-muted: oklch(0.25 0.045 162);
+  --primary: #F4B400;
+  --primary-foreground: #08265C;
+  --primary-deep: #D99B00;
+  --primary-muted: oklch(0.26 0.05 82);
 
-  --secondary: oklch(0.24 0.018 165);
-  --secondary-foreground: oklch(0.92 0.01 165);
-  --accent: oklch(0.25 0.035 162);
-  --accent-foreground: oklch(0.92 0.02 162);
-  --accent-gold: oklch(0.75 0.16 72);
-  --accent-gold-subtle: oklch(0.26 0.055 72);
+  --secondary: oklch(0.24 0.032 262);
+  --secondary-foreground: oklch(0.94 0.01 255);
+  --accent: oklch(0.25 0.04 262);
+  --accent-foreground: oklch(0.95 0.01 255);
+  --accent-gold: #F4B400;
+  --accent-gold-subtle: oklch(0.26 0.055 82);
 
-  --muted: oklch(0.23 0.014 255);
-  --muted-foreground: oklch(0.69 0.018 255);
-  --border: oklch(0.265 0.018 165);
-  --input: oklch(0.32 0.02 255);
-  --ring: oklch(0.67 0.15 162);
+  --muted: oklch(0.235 0.03 262);
+  --muted-foreground: oklch(0.73 0.02 255);
+  --border: oklch(0.28 0.035 262);
+  --input: oklch(0.33 0.04 262);
+  --ring: #F4B400;
 
   --status-success-bg: oklch(0.23 0.055 162);
   --status-success-border: oklch(0.37 0.095 162);
@@ -199,9 +201,9 @@
 
 .dark[data-platform="coopatrix"],
 [data-theme="dark"][data-platform="coopatrix"] {
-  --primary: oklch(0.69 0.125 184);
-  --primary-foreground: oklch(0.14 0.03 184);
-  --ring: oklch(0.69 0.125 184);
+  --primary: #F4B400;
+  --primary-foreground: #08265C;
+  --ring: #F4B400;
 }
 
 @theme inline {

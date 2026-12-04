@@ -25,7 +25,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <AutoPageTranslator />
       {children}
-      <DevInspectorDock />
+      {/* <DevInspectorDock /> */}
       <Toaster position="top-right" richColors closeButton />
     </QueryClientProvider>
   );

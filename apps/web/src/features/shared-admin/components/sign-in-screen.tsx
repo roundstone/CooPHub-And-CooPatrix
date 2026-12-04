@@ -20,6 +20,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+  AFRICOOPERS_TAGLINE,
+  BrandLogo,
+} from '@/components/shared/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -125,17 +129,8 @@ export function SignInScreen() {
       <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:col-span-5 lg:px-14">
         {/* Top Wordmark */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold tracking-wider shadow-xs">
-              AC
-            </div>
-            <span className="text-sm font-bold tracking-tight text-foreground">
-              {t('app.brand')}
-            </span>
-          </div>
-          <span className="rounded-full border border-border bg-card-subtle px-3 py-1 text-[11px] font-semibold text-muted-foreground">
-            Role-Scoped Access
-          </span>
+          <BrandLogo variant="full" size="sm" />
+          
         </div>
 
         {/* Center Sign-In Form */}
@@ -379,8 +374,8 @@ export function SignInScreen() {
           {/* Top Institutional Header */}
           <div className="relative z-10 flex items-center justify-between">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-xs font-medium text-white/90 backdrop-blur-xs">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              <span>34 ICA Africa Member Countries · Unified Cooperative Infrastructure</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-gold)]" />
+              <span>{AFRICOOPERS_TAGLINE}</span>
             </div>
             <span className="font-tabular text-xs text-white/60">
               {DEMO_ROLE_PERSONAS[user.role].roleLabel}

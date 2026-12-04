@@ -11,6 +11,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
+import { BrandLogo } from '@/components/shared/brand-logo';
 import {
   Award,
   Badge,
@@ -394,22 +395,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="space-y-3 py-3.5">
           {/* Brand Emblem & Collapse Button */}
           <div className="flex items-center justify-between px-4">
-            <Link href="/dashboard" className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-xs tracking-wider shadow-xs">
-                AC
-              </div>
-              {!sidebarCollapsed && (
-                <div>
-                  <span className="block text-sm font-bold tracking-tight text-white">
-                    {t('app.brand')}
-                  </span>
-                  <span className="block text-[11px] text-[var(--sidebar-muted)]">
-                    {activePlatform === 'coophub'
+            <Link href="/dashboard" className="min-w-0 flex items-center">
+              <BrandLogo
+                variant="icon"
+                surface="dark"
+                size="sm"
+                showWordmark={!sidebarCollapsed}
+                subtitle={
+                  !sidebarCollapsed
+                    ? activePlatform === 'coophub'
                       ? 'CooPHuB Regulatory'
-                      : 'Coopatrix ERP'}
-                  </span>
-                </div>
-              )}
+                      : 'Coopatrix ERP'
+                    : undefined
+                }
+              />
             </Link>
 
             <button
@@ -508,10 +507,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <aside className="relative z-10 flex h-dvh w-72 flex-col justify-between overflow-hidden bg-[var(--sidebar-bg)] text-[var(--sidebar-fg)] p-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-white">
-                  {t('app.brand')} ·{' '}
-                  {activePlatform === 'coophub' ? 'CooPHuB' : 'Coopatrix'}
-                </span>
+                <BrandLogo
+                  variant="icon"
+                  surface="dark"
+                  size="sm"
+                  showWordmark
+                  subtitle={
+                    activePlatform === 'coophub'
+                      ? 'CooPHuB Regulatory'
+                      : 'Coopatrix ERP'
+                  }
+                />
                 <button
                   type="button"
                   onClick={() => setMobileSidebarOpen(false)}

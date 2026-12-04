@@ -26,10 +26,14 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: 'CooPHuB & Coopatrix — Africoopers Continental Cooperative Platform',
+  title: 'Africoopers In-Tech — CooPHuB & Coopatrix',
   description:
-    'Pan-African Cooperative Regulatory Administration (CooPHuB) & Cooperative Operating System ERP (Coopatrix)',
+    'Five Regions. One Africa. One Cooperative Technology Ecosystem. Pan-African Cooperative Regulatory Administration (CooPHuB) & Cooperative Operating System ERP (Coopatrix).',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/brand/africoopers-intech-icon.jpg',
+    apple: '/brand/africoopers-intech-icon.jpg',
+  },
 };
 
 export default function RootLayout({
