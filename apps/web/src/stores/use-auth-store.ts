@@ -56,6 +56,20 @@ const ALL_PERMISSIONS: PermissionKey[] = [
   'non_financial.manage',
 ];
 
+const SYSTEM_ADMIN_PERMISSIONS: PermissionKey[] = [
+  'admin.users.manage',
+  'admin.roles.manage',
+  'admin.audit.view',
+  'admin.countries.manage',
+  'admin.geographies.manage',
+  'admin.banks.manage',
+  'admin.configs.manage',
+  'admin.languages.manage',
+  'admin.help.author',
+  'reports.build',
+  'reports.export',
+];
+
 /**
  * Rich Role Personas covering every level in Specification Section 3
  * Allows one-click role switching in the Application Shell (SH-03) during evaluation.
@@ -69,9 +83,9 @@ export const DEMO_ROLE_PERSONAS: Record<UserRoleCode, UserSessionProfile> = {
     role: 'SUPER_ADMIN',
     roleLabel: 'Super Administrator (Africoopers)',
     defaultPlatform: 'coophub',
-    allowedPlatforms: ['coophub', 'coopatrix'],
+    allowedPlatforms: ['coophub'],
     countryId: 'NG',
-    permissions: ALL_PERMISSIONS,
+    permissions: SYSTEM_ADMIN_PERMISSIONS,
   },
   NATIONAL_REGULATOR: {
     id: 'usr-nat-01',
@@ -366,7 +380,7 @@ export const DEMO_ROLE_PERSONAS: Record<UserRoleCode, UserSessionProfile> = {
     role: 'SOCIETY_PRESIDENT',
     roleLabel: 'Society President / Chairperson',
     defaultPlatform: 'coopatrix',
-    allowedPlatforms: ['coopatrix', 'coophub'],
+    allowedPlatforms: ['coopatrix'],
     countryId: 'NG',
     stateId: 'NG-KD',
     lgaId: 'NG-KD-NORTH',
@@ -399,7 +413,7 @@ export const DEMO_ROLE_PERSONAS: Record<UserRoleCode, UserSessionProfile> = {
     role: 'GENERAL_SECRETARY',
     roleLabel: 'General Secretary',
     defaultPlatform: 'coopatrix',
-    allowedPlatforms: ['coopatrix', 'coophub'],
+    allowedPlatforms: ['coopatrix'],
     countryId: 'NG',
     stateId: 'NG-KD',
     lgaId: 'NG-KD-NORTH',
@@ -745,29 +759,71 @@ export const DEMO_ROLE_PERSONAS: Record<UserRoleCode, UserSessionProfile> = {
   },
 };
 
+const AUTH_ROLE_STORAGE_KEY = 'africoopers.authRole';
+const AUTH_SESSION_STORAGE_KEY = 'africoopers.isAuthenticated';
+
+function persistAuthRole(role: UserRoleCode, isAuthenticated: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage?.setItem?.(AUTH_ROLE_STORAGE_KEY, role);
+    window.localStorage?.setItem?.(
+      AUTH_SESSION_STORAGE_KEY,
+      isAuthenticated ? 'true' : 'false',
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 export interface AuthState {
   user: UserSessionProfile;
   isAuthenticated: boolean;
   switchRolePersona: (role: UserRoleCode) => void;
   loginAs: (role: UserRoleCode) => void;
   logout: () => void;
+  hydrateAuthSession: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: DEMO_ROLE_PERSONAS.SUPER_ADMIN,
   isAuthenticated: true,
-  switchRolePersona: (role) =>
+  switchRolePersona: (role) => {
+    persistAuthRole(role, true);
     set({
       user: DEMO_ROLE_PERSONAS[role],
       isAuthenticated: true,
-    }),
-  loginAs: (role) =>
+    });
+  },
+  loginAs: (role) => {
+    persistAuthRole(role, true);
     set({
       user: DEMO_ROLE_PERSONAS[role],
       isAuthenticated: true,
-    }),
-  logout: () =>
+    });
+  },
+  logout: () => {
+    persistAuthRole(get().user.role, false);
     set({
       isAuthenticated: false,
-    }),
+    });
+  },
+  hydrateAuthSession: () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const storedRole = window.localStorage?.getItem?.(
+        AUTH_ROLE_STORAGE_KEY,
+      ) as UserRoleCode | null;
+      const storedAuth = window.localStorage?.getItem?.(
+        AUTH_SESSION_STORAGE_KEY,
+      );
+      if (storedRole && storedRole in DEMO_ROLE_PERSONAS) {
+        set({
+          user: DEMO_ROLE_PERSONAS[storedRole],
+          isAuthenticated: storedAuth !== 'false',
+        });
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  },
 }));

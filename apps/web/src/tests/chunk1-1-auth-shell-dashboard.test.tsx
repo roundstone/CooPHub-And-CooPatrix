@@ -124,13 +124,17 @@ describe('Chunk 1.1 — SH-03 Application Shell, SH-04 Home Dashboard & SH-05 No
   });
 
   it('SH-03: filters sidebar modules dynamically by active platform and user role permissions', () => {
+    act(() => {
+      useAuthStore.getState().switchRolePersona('STATE_DIRECTOR');
+    });
+
     renderWithProviders(
       <AppShell>
         <div>Shell Content</div>
       </AppShell>,
     );
 
-    // Super Admin on CooPHuB sees Enumeration, Certification, Registration, CooPay
+    // State Director (Regulator) on CooPHuB sees Enumeration, Certification, Registration, CooPay
     expect(screen.getByText(/Enumeration & Register/i)).toBeInTheDocument();
     expect(screen.getByText(/CooPay \(Levies & Funds\)/i)).toBeInTheDocument();
 
@@ -146,6 +150,9 @@ describe('Chunk 1.1 — SH-03 Application Shell, SH-04 Home Dashboard & SH-05 No
   });
 
   it('SH-04: renders Home Dashboard KPI tiles, charts, and supports Empty Chart state', async () => {
+    act(() => {
+      useAuthStore.getState().switchRolePersona('STATE_DIRECTOR');
+    });
     renderWithProviders(<HomeDashboardScreen />);
 
     await waitFor(() => {
@@ -162,6 +169,24 @@ describe('Chunk 1.1 — SH-03 Application Shell, SH-04 Home Dashboard & SH-05 No
     expect(
       screen.getByText(/No cooperative chart data recorded yet/i),
     ).toBeInTheDocument();
+  });
+
+  it('SH-04 (System Admin): renders dedicated Platform & System Administration Overview for SUPER_ADMIN', async () => {
+    act(() => {
+      useAuthStore.getState().switchRolePersona('SUPER_ADMIN');
+      useContextScopeStore.getState().setActivePlatform('coophub');
+    });
+    renderWithProviders(<HomeDashboardScreen />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Platform & System Administration Overview/i),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Configured Countries/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Countries & Currencies/i),
+      ).toBeInTheDocument();
+    });
   });
 
   it('SH-04 (Coopatrix): renders ring-fenced Cooperative Operations Dashboard when activePlatform is coopatrix', async () => {

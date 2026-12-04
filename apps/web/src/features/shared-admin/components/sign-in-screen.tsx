@@ -37,10 +37,44 @@ import { useSignInMutation } from '../hooks/use-shared-shell';
 export function SignInScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, switchRolePersona, hydrateAuthSession } = useAuthStore();
+
+  React.useEffect(() => {
+    hydrateAuthSession();
+  }, [hydrateAuthSession]);
   const { activePlatform, activeCountry, setActivePlatform } =
     useContextScopeStore();
   const { language, setLanguage } = useUiStore();
+
+  const LOGIN_ROLE_GROUPS = [
+    {
+      role: 'SUPER_ADMIN' as const,
+      label: 'System Admin',
+      subtitle: 'Admin & Configs',
+    },
+    {
+      role: 'STATE_DIRECTOR' as const,
+      label: 'Regulator',
+      subtitle: 'CooPHuB Oversight',
+    },
+    {
+      role: 'SOCIETY_PRESIDENT' as const,
+      label: 'Cooperative Operator',
+      subtitle: 'Coopatrix ERP',
+    },
+    {
+      role: 'COOPERATOR' as const,
+      label: 'Cooperative Member',
+      subtitle: 'Member Portal',
+    },
+  ];
+
+  const handleSelectRoleGroup = (
+    role: (typeof LOGIN_ROLE_GROUPS)[number]['role'],
+  ) => {
+    switchRolePersona(role);
+    setActivePlatform(DEMO_ROLE_PERSONAS[role].defaultPlatform);
+  };
 
   const [showPassword, setShowPassword] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -68,6 +102,7 @@ export function SignInScreen() {
         ...values,
         demoRole: user.role,
       });
+      setActivePlatform(result.user.defaultPlatform);
       toast.success(`Welcome back, ${result.user.fullName}`, {
         description: `${result.user.roleLabel} · ${activeCountry.name}`,
       });
@@ -88,7 +123,7 @@ export function SignInScreen() {
     >
       {/* START COLUMN (45% / 5 cols): Focused Editorial Sign-In Canvas */}
       <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:col-span-5 lg:px-14">
-        {/* Top Wordmark & Segmented Portal Switch */}
+        {/* Top Wordmark */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold tracking-wider shadow-xs">
@@ -98,39 +133,13 @@ export function SignInScreen() {
               {t('app.brand')}
             </span>
           </div>
-
-          <div
-            className="inline-flex rounded-full border border-border bg-card-subtle p-0.5"
-            role="group"
-            aria-label="Select Platform Portal"
-          >
-            <button
-              type="button"
-              onClick={() => setActivePlatform('coophub')}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
-                activePlatform === 'coophub'
-                  ? 'bg-card text-foreground shadow-2xs font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              CooPHuB
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePlatform('coopatrix')}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer ${
-                activePlatform === 'coopatrix'
-                  ? 'bg-card text-foreground shadow-2xs font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Coopatrix
-            </button>
-          </div>
+          <span className="rounded-full border border-border bg-card-subtle px-3 py-1 text-[11px] font-semibold text-muted-foreground">
+            Role-Scoped Access
+          </span>
         </div>
 
         {/* Center Sign-In Form */}
-        <div className="mx-auto w-full max-w-[390px] py-10 space-y-7">
+        <div className="mx-auto w-full max-w-[390px] py-8 space-y-6">
           <div className="space-y-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
               {activePlatform === 'coophub'
@@ -141,8 +150,44 @@ export function SignInScreen() {
               Sign in to {activePlatform === 'coophub' ? 'CooPHuB' : 'Coopatrix'}
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              Enter your registered email, phone number, or institutional ID to access your jurisdiction workspace.
+              Select your account role and sign in to access only the workspace and activities assigned to your role.
             </p>
+          </div>
+
+          {/* 4-Role Access Selector */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-foreground">
+              Account Role Type
+            </Label>
+            <div
+              className="grid grid-cols-2 gap-2"
+              role="group"
+              aria-label="Select Account Role Type"
+            >
+              {LOGIN_ROLE_GROUPS.map((group) => {
+                const isSelected = user.role === group.role;
+                return (
+                  <button
+                    key={group.role}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectRoleGroup(group.role)}
+                    className={`rounded-xl border px-3 py-2 text-start transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-primary bg-primary/10 text-foreground ring-1 ring-primary/30'
+                        : 'border-border bg-card text-muted-foreground hover:border-input hover:text-foreground'
+                    }`}
+                  >
+                    <span className="block text-xs font-semibold text-foreground">
+                      {group.label}
+                    </span>
+                    <span className="block text-[10px] text-muted-foreground">
+                      {group.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {serverError && (

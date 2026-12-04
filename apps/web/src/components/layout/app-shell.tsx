@@ -13,6 +13,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslation } from 'react-i18next';
 import {
   Award,
+  Badge,
   BarChart3,
   Bell,
   BookOpen,
@@ -61,7 +62,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { StatusBadge } from '@/components/shared';
+import { NoAccessState, StatusBadge } from '@/components/shared';
 import { getLanguagesForCountry } from '@/lib/i18n';
 import {
   COOPERATIVE_TYPE_CATALOG,
@@ -105,6 +106,7 @@ const MODULE_ICONS: Record<string, React.ReactNode> = {
   'nav-third-party': <ShieldCheck className="h-4 w-4 shrink-0" />,
   'nav-admin': <Settings className="h-4 w-4 shrink-0" />,
   'nav-help': <HelpCircle className="h-4 w-4 shrink-0" />,
+  'nav-governance-tenure': <Badge className="h-4 w-4 shrink-0" />,
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -112,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
 
-  const { user, logout } = useAuthStore();
+  const { user, logout, hydrateAuthSession } = useAuthStore();
   const {
     activePlatform,
     activeCountry,
@@ -146,12 +148,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [hasHydratedScope, setHasHydratedScope] = React.useState(false);
 
-  // Hydrate persisted platform/country/language context & sync with route prefix
+  // Hydrate persisted role, platform, country & language context on mount
+  React.useEffect(() => {
+    hydrateAuthSession();
+  }, [hydrateAuthSession]);
+
   React.useEffect(() => {
     hydrateContextScope(pathname);
     hydrateLanguage();
+    if (user.role !== 'SUPER_ADMIN') {
+      setActivePlatform(user.defaultPlatform);
+    }
     setHasHydratedScope(true);
-  }, [hydrateContextScope, hydrateLanguage, pathname]);
+  }, [
+    hydrateContextScope,
+    hydrateLanguage,
+    pathname,
+    setActivePlatform,
+    user.defaultPlatform,
+    user.role,
+  ]);
 
   // Ensure Light mode is the default and synchronize Zustand state with DOM on mount
   React.useEffect(() => {
@@ -210,8 +226,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ) {
         return false;
       }
-      if (user.role === 'COOPERATOR' && item.id === 'nav-mb') {
-        return true;
+      if (user.role === 'SUPER_ADMIN') {
+        return (
+          item.id === 'nav-home' ||
+          item.id === 'nav-reports' ||
+          item.id === 'nav-third-party' ||
+          item.id === 'nav-admin' ||
+          item.id === 'nav-help'
+        );
+      }
+      if (user.role === 'COOPERATOR') {
+        return (
+          item.id === 'nav-home' ||
+          item.id === 'nav-mb' ||
+          item.id === 'nav-sc' ||
+          item.id === 'nav-mh' ||
+          item.id === 'nav-help'
+        );
       }
       if (
         item.requiredPermissions &&
@@ -223,6 +254,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       return true;
     });
   }, [activePlatform, hasAnyPermission, isCoopatrixModuleEnabled, user.role]);
+
+  const routeRestrictionReason = React.useMemo(() => {
+    if (user.role === 'SUPER_ADMIN') {
+      if (pathname.startsWith('/coophub') || pathname.startsWith('/coopatrix')) {
+        return 'Operational regulatory and cooperative workflows are restricted to Regulator and Cooperative accounts. System Administrators manage platform setup, countries, users, and governance.';
+      }
+      return null;
+    }
+
+    if (user.defaultPlatform === 'coophub') {
+      if (pathname.startsWith('/coopatrix')) {
+        return 'This workspace belongs to Coopatrix Cooperative Operations. Your Regulator account is restricted to CooPHuB.';
+      }
+      if (
+        pathname.startsWith('/admin') &&
+        !hasAnyPermission([
+          'admin.users.manage',
+          'admin.roles.manage',
+          'admin.countries.manage',
+          'admin.configs.manage',
+          'admin.audit.view',
+        ])
+      ) {
+        return 'System Administration settings are restricted to authorized System Administrators.';
+      }
+    }
+
+    if (user.defaultPlatform === 'coopatrix') {
+      if (pathname.startsWith('/coophub') || pathname.startsWith('/admin')) {
+        return 'This workspace belongs to CooPHuB Regulatory / System Administration. Your account is restricted to Coopatrix.';
+      }
+      if (user.role === 'COOPERATOR') {
+        const memberBlockedPrefixes = [
+          '/coopatrix/setup',
+          '/coopatrix/hr-payroll',
+          '/coopatrix/finance',
+          '/coopatrix/sectors',
+          '/coopatrix/membership/operations',
+          '/coopatrix/sacco/operations',
+        ];
+        if (memberBlockedPrefixes.some((p) => pathname.startsWith(p))) {
+          return 'This operational module is restricted to Cooperative Officers & Staff.';
+        }
+      }
+    }
+
+    return null;
+  }, [hasAnyPermission, pathname, user.defaultPlatform, user.role]);
 
   const primaryDomainItems = visibleNavItems.filter(
     (i) =>
@@ -347,32 +426,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {/* Segmented Platform Switcher */}
+          {/* Role-Scoped Workspace Badge (Strict Portal Isolation) */}
           {!sidebarCollapsed && (
             <div className="px-3.5">
-              <div className="grid grid-cols-2 rounded-lg border border-white/10 bg-black/25 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setActivePlatform('coophub')}
-                  className={`rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    activePlatform === 'coophub'
-                      ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
-                      : 'text-[var(--sidebar-muted)] hover:text-white'
-                  }`}
-                >
-                  CooPHuB
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActivePlatform('coopatrix')}
-                  className={`rounded-md py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    activePlatform === 'coopatrix'
-                      ? 'bg-primary text-primary-foreground font-semibold shadow-2xs'
-                      : 'text-[var(--sidebar-muted)] hover:text-white'
-                  }`}
-                >
-                  Coopatrix
-                </button>
+              <div className="rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-[11px]">
+                <span className="block text-[10px] uppercase tracking-wider text-[var(--sidebar-muted)]">
+                  Assigned Workspace
+                </span>
+                <span className="font-semibold text-white">
+                  {user.role === 'SUPER_ADMIN'
+                    ? 'System Administration'
+                    : user.role === 'COOPERATOR'
+                      ? 'Member Self-Service'
+                      : activePlatform === 'coophub'
+                        ? 'CooPHuB Regulatory'
+                        : 'Coopatrix Operations'}
+                </span>
               </div>
             </div>
           )}
@@ -619,7 +688,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main Screen Container */}
         <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-7 sm:px-6">
-          {children}
+          {routeRestrictionReason ? (
+            <NoAccessState
+              requiredRoleOrPermission={routeRestrictionReason}
+              onSwitchPersona={() => router.push('/dashboard')}
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
 
