@@ -16,7 +16,29 @@ export const SUPPORTED_LANGUAGES: LanguageMetadata[] = [
   { code: 'ha', name: 'Hausa', nativeName: 'Hausa', direction: 'ltr' },
   { code: 'yo', name: 'Yoruba', nativeName: 'Yorùbá', direction: 'ltr' },
   { code: 'ig', name: 'Igbo', nativeName: 'Asụsụ Igbo', direction: 'ltr' },
+  { code: 'st', name: 'Sesotho', nativeName: 'Sesotho', direction: 'ltr' },
+  { code: 'tn', name: 'Setswana', nativeName: 'Setswana', direction: 'ltr' },
+  { code: 'ak', name: 'Akan / Twi', nativeName: 'Akan (Twi)', direction: 'ltr' },
+  { code: 'rw', name: 'Kinyarwanda', nativeName: 'Ikinyarwanda', direction: 'ltr' },
 ];
+
+export const COUNTRY_LANGUAGE_CODES: Record<string, SupportedLanguageCode[]> = {
+  NG: ['en', 'ha', 'yo', 'ig'],
+  KE: ['en', 'sw'],
+  GH: ['en', 'ak'],
+  EG: ['en', 'ar'],
+  SN: ['en', 'fr'],
+  TZ: ['en', 'sw'],
+  RW: ['en', 'rw', 'fr', 'sw'],
+  LS: ['en', 'st'],
+  BW: ['en', 'tn'],
+};
+
+export function getLanguagesForCountry(countryId: string): LanguageMetadata[] {
+  const codes = COUNTRY_LANGUAGE_CODES[countryId] ?? ['en'];
+  const filtered = SUPPORTED_LANGUAGES.filter((l) => codes.includes(l.code));
+  return filtered.length > 0 ? filtered : [SUPPORTED_LANGUAGES[0]];
+}
 
 export const INITIAL_TRANSLATION_RESOURCES: Record<
   SupportedLanguageCode,
@@ -253,6 +275,54 @@ export const INITIAL_TRANSLATION_RESOURCES: Record<
       'common.search': 'Chọọ ndekọ...',
       'common.save': 'Chekwaa',
       'common.cancel': 'Kagbuo',
+    },
+  },
+  st: {
+    translation: {
+      'app.brand': 'Africoopers',
+      'app.coophub.title': 'CooPHuB',
+      'app.coopatrix.title': 'Coopatrix',
+      'nav.dashboard': 'Letlapa la Hae',
+      'nav.membership': 'Botho le Dibuka',
+      'nav.sacco': 'SACCO (Poloko le Dikadimo)',
+      'common.search': 'Batla direkoto...',
+      'common.save': 'Boloka',
+      'common.cancel': 'Hlakola',
+    },
+  },
+  tn: {
+    translation: {
+      'app.brand': 'Africoopers',
+      'app.coophub.title': 'CooPHuB',
+      'app.coopatrix.title': 'Coopatrix',
+      'nav.dashboard': 'Letlapa la Gae',
+      'nav.membership': 'Boloko le Dibuka',
+      'nav.sacco': 'SACCO (Poloko le Dikadimo)',
+      'common.search': 'Batla direkoto...',
+      'common.save': 'Boloka',
+      'common.cancel': 'Khansela',
+    },
+  },
+  ak: {
+    translation: {
+      'app.brand': 'Africoopers',
+      'app.coophub.title': 'CooPHuB',
+      'app.coopatrix.title': 'Coopatrix',
+      'nav.dashboard': 'Ahyɛaseɛ',
+      'common.search': 'Hwehwɛ...',
+      'common.save': 'Kora',
+      'common.cancel': 'Gyae',
+    },
+  },
+  rw: {
+    translation: {
+      'app.brand': 'Africoopers',
+      'app.coophub.title': 'CooPHuB',
+      'app.coopatrix.title': 'Coopatrix',
+      'nav.dashboard': 'Ikibaho Nyamukuru',
+      'common.search': 'Shakisha...',
+      'common.save': 'Bika',
+      'common.cancel': 'Hagarika',
     },
   },
 };

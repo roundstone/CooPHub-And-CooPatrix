@@ -1,4 +1,10 @@
 import { create } from 'zustand';
+import {
+  buildSeededLoans,
+  buildSeededMembers,
+  buildSeededSavingsTransactions,
+  computeReconciledCooperativeTotals,
+} from './kaduna-demo-seed';
 
 export type CooperativeCategory =
   | 'Multipurpose Cooperative'
@@ -107,35 +113,98 @@ export function deriveCooperativeGovernanceMeta(coop: KadunaCooperativeRecord): 
   return { lifecycleStatus, ratingGrade, kycStage, executiveTenureExpiry };
 }
 
+export interface MemberWithdrawalRule {
+  includeRegularSavings: boolean;
+  includeTargetSavings: boolean;
+  verifiedIncomeAllowanceNaira: number;
+  externalGuarantorCoverNaira: number;
+  deductActiveLoan: boolean;
+  deductGuaranteedFunds: boolean;
+  ratioLimit: number;
+}
+
+export const DEFAULT_WITHDRAWAL_RULE: MemberWithdrawalRule = {
+  includeRegularSavings: true,
+  includeTargetSavings: false,
+  verifiedIncomeAllowanceNaira: 0,
+  externalGuarantorCoverNaira: 0,
+  deductActiveLoan: true,
+  deductGuaranteedFunds: true,
+  ratioLimit: 1.0,
+};
+
 export function computeMemberWithdrawableSavings(
   member: KadunaCooperativeMember,
-  ratioLimit = 1.0,
+  ratioLimitOverride?: number,
 ): {
   totalSavingsNaira: number;
+  qualifyingBackingNaira: number;
   activeLoanNaira: number;
   guarantorEncumbranceNaira: number;
   loanToSavingsRatio: number;
   isLockedByLoanRatio: boolean;
   availableWithdrawableNaira: number;
+  appliedRule: MemberWithdrawalRule;
 } {
-  const totalSavingsNaira = member.regularSavingsBalanceNaira;
-  const activeLoanNaira = member.activeLoanBalanceNaira;
-  const guarantorEncumbranceNaira = member.guarantorEncumbranceNaira ?? 0;
+  const baseRule = member.withdrawalRule ?? DEFAULT_WITHDRAWAL_RULE;
+  const appliedRule: MemberWithdrawalRule =
+    ratioLimitOverride !== undefined && !member.withdrawalRule
+      ? { ...baseRule, ratioLimit: ratioLimitOverride }
+      : baseRule;
+
+  const regularPool = appliedRule.includeRegularSavings
+    ? member.regularSavingsBalanceNaira
+    : 0;
+  const targetPool = appliedRule.includeTargetSavings
+    ? member.targetSavingsBalanceNaira
+    : 0;
+  const totalSavingsNaira = regularPool + targetPool;
+  const qualifyingBackingNaira =
+    totalSavingsNaira +
+    Math.max(0, appliedRule.verifiedIncomeAllowanceNaira) +
+    Math.max(0, appliedRule.externalGuarantorCoverNaira);
+
+  const activeLoanNaira = appliedRule.deductActiveLoan
+    ? member.activeLoanBalanceNaira
+    : 0;
+  const guarantorEncumbranceNaira = appliedRule.deductGuaranteedFunds
+    ? (member.guarantorEncumbranceNaira ?? 0)
+    : 0;
+
   const loanToSavingsRatio =
-    totalSavingsNaira > 0 ? activeLoanNaira / totalSavingsNaira : activeLoanNaira > 0 ? 99 : 0;
-  const isLockedByLoanRatio = loanToSavingsRatio >= ratioLimit && activeLoanNaira > 0;
-  const requiredCollateral = activeLoanNaira / Math.max(ratioLimit, 0.1) + guarantorEncumbranceNaira;
+    qualifyingBackingNaira > 0
+      ? activeLoanNaira / qualifyingBackingNaira
+      : activeLoanNaira > 0
+        ? 99
+        : 0;
+
+  const isLockedByLoanRatio =
+    appliedRule.ratioLimit > 0 &&
+    loanToSavingsRatio >= appliedRule.ratioLimit &&
+    activeLoanNaira > 0;
+
+  const requiredCollateral =
+    appliedRule.ratioLimit > 0
+      ? activeLoanNaira / appliedRule.ratioLimit + guarantorEncumbranceNaira
+      : activeLoanNaira + guarantorEncumbranceNaira;
+
+  const netSurplus = Math.max(
+    0,
+    Math.floor(qualifyingBackingNaira - requiredCollateral),
+  );
   const availableWithdrawableNaira = isLockedByLoanRatio
     ? 0
-    : Math.max(0, Math.floor(totalSavingsNaira - requiredCollateral));
+    : Math.min(totalSavingsNaira, netSurplus);
 
   return {
     totalSavingsNaira,
+    qualifyingBackingNaira,
     activeLoanNaira,
     guarantorEncumbranceNaira,
     loanToSavingsRatio,
     isLockedByLoanRatio,
     availableWithdrawableNaira,
+    appliedRule,
   };
 }
 
@@ -146,6 +215,16 @@ export interface KadunaCooperativeTrustee {
   phone: string;
   gender: 'Male' | 'Female';
   nationalIdNumber: string;
+  tenureStartDate?: string;
+  tenureEndDate?: string;
+}
+
+export interface StatutoryFeeCategory {
+  id: string;
+  name: string;
+  defaultAmount: number;
+  frequency: 'One-Time' | 'Annual' | 'Per Filing' | 'Per Request';
+  isActive: boolean;
 }
 
 export interface KadunaLevyInvoice {
@@ -155,11 +234,7 @@ export interface KadunaLevyInvoice {
   cooperativeName: string;
   lgaId: string;
   lgaName: string;
-  feeCategory:
-    | 'Cooperative Registration & Name Reservation Fee'
-    | 'Annual Regulatory Supervision & Audit Levy'
-    | 'Certificate Issuance & Seal Duty'
-    | 'Bye-Law Amendment & Filing Fee';
+  feeCategory: string;
   amountNaira: number;
   status:
     | 'Paid & Verified'
@@ -229,6 +304,15 @@ export interface KadunaCooperativeMember {
   nextOfKinName: string;
   nextOfKinRelationship: string;
   nextOfKinPhone: string;
+  nextOfKinList?: MemberNextOfKin[];
+  withdrawalRule?: MemberWithdrawalRule;
+}
+
+export interface MemberNextOfKin {
+  id: string;
+  fullName: string;
+  relationship: string;
+  phone: string;
 }
 
 export interface KadunaSavingsTransaction {
@@ -394,6 +478,7 @@ interface KadunaDemoState {
   goldenCooperativeId: string;
   cooperatives: KadunaCooperativeRecord[];
   levyInvoices: KadunaLevyInvoice[];
+  statutoryFeeCategories: StatutoryFeeCategory[];
   accountSubmissions: KadunaAccountSubmission[];
   coopatrixSetup: CoopatrixSetupConfig;
   members: KadunaCooperativeMember[];
@@ -439,6 +524,12 @@ interface KadunaDemoState {
     actorName?: string,
     remarks?: string
   ) => void;
+  updateExecutiveTenure: (
+    cooperativeId: string,
+    trusteeId: string,
+    tenureStartDate: string,
+    tenureEndDate: string
+  ) => void;
   payLevyInvoice: (
     invoiceId: string,
     channel: NonNullable<KadunaLevyInvoice['paymentChannel']>,
@@ -451,6 +542,14 @@ interface KadunaDemoState {
     feeCategory: KadunaLevyInvoice['feeCategory'];
     amountNaira: number;
   }) => KadunaLevyInvoice;
+  addStatutoryFeeCategory: (
+    payload: Omit<StatutoryFeeCategory, 'id'>,
+  ) => StatutoryFeeCategory;
+  updateStatutoryFeeCategory: (
+    id: string,
+    patch: Partial<Omit<StatutoryFeeCategory, 'id'>>,
+  ) => void;
+  deleteStatutoryFeeCategory: (id: string) => void;
   verifyTellerInvoice: (invoiceId: string, verifierName?: string) => void;
   rejectLevyInvoice: (
     invoiceId: string,
@@ -472,6 +571,10 @@ interface KadunaDemoState {
     narration: string;
     postedBy: string;
   }) => { ok: boolean; error?: string; tx?: KadunaSavingsTransaction };
+  updateMemberWithdrawalRule: (
+    memberId: string,
+    rule: MemberWithdrawalRule,
+  ) => void;
   castLoanCommitteeVote: (
     loanId: string,
     vote: Omit<LoanCommitteeVote, 'votedAt'>
@@ -870,7 +973,538 @@ const INITIAL_COOPERATIVES: KadunaCooperativeRecord[] = [
         nationalIdNumber: '56473829102'
       }
     ]
+  },
+  {
+    id: 'COOP-NG-LA-2026-0001',
+    enumerationCode: 'ENUM-LA-2026-00018',
+    registrationNumber: 'LA-COOP-2026-00018',
+    certificateControlNumber: 'CERT-NG-LA-2026-00018',
+    name: 'Lagos Island Tech & Artisans Multipurpose Cooperative Ltd',
+    cooperativeType: 'Multipurpose Cooperative',
+    stateId: 'NG-LA',
+    stateName: 'Lagos State',
+    lgaId: 'NG-LA-IKEJA',
+    lgaName: 'Ikeja LGA',
+    wardId: 'WRD-IKJ-01',
+    wardName: 'Alausa Ward',
+    physicalAddress: '12 Obafemi Awolowo Way, Alausa, Ikeja',
+    gpsLatitude: '6.6018° N',
+    gpsLongitude: '3.3515° E',
+    foundedYear: 2020,
+    maleMembers: 140,
+    femaleMembers: 165,
+    youthMembers: 110,
+    totalMembers: 305,
+    shareCapitalNaira: 32000000,
+    totalSavingsNaira: 78500000,
+    activeLoanPortfolioNaira: 46200000,
+    annualTurnoverNaira: 124000000,
+    primaryBankName: 'Access Bank Plc',
+    accountNumberMasked: '0048291032',
+    captureChannel: 'Self-Service Portal',
+    enumeratedByOfficer: 'Mr. Segun Adebayo (Ikeja Area Office)',
+    enumeratedAt: '2026-11-10T10:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-19T11:30:00Z',
+    areaOfficerReviewer: 'Mr. Segun Adebayo',
+    approvedByOfficer: 'Mrs. Folake Balogun',
+    trustees: [
+      { id: 'TR-LA-01', fullName: 'Mr. Babatunde Ojo', role: 'President', phone: '+234 802 333 1100', gender: 'Male', nationalIdNumber: '77182930112' }
+    ]
+  },
+  {
+    id: 'COOP-NG-FCT-2026-0001',
+    enumerationCode: 'ENUM-FCT-2026-00009',
+    registrationNumber: 'FCT-COOP-2026-00009',
+    certificateControlNumber: 'CERT-NG-FCT-2026-00009',
+    name: 'Abuja Civil Servants Thrift & Credit Cooperative Society Ltd',
+    cooperativeType: 'Thrift, Credit & SACCO',
+    stateId: 'NG-FCT',
+    stateName: 'Federal Capital Territory (Abuja)',
+    lgaId: 'NG-FCT-AMAC',
+    lgaName: 'Abuja Municipal (AMAC) LGA',
+    wardId: 'WRD-AMC-01',
+    wardName: 'Garki Ward',
+    physicalAddress: 'Area 11, Garki, Abuja',
+    gpsLatitude: '9.0579° N',
+    gpsLongitude: '7.4951° E',
+    foundedYear: 2019,
+    maleMembers: 210,
+    femaleMembers: 190,
+    youthMembers: 85,
+    totalMembers: 400,
+    shareCapitalNaira: 45000000,
+    totalSavingsNaira: 112000000,
+    activeLoanPortfolioNaira: 74000000,
+    annualTurnoverNaira: 168000000,
+    primaryBankName: 'Zenith Bank',
+    accountNumberMasked: '1019283746',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mrs. Hauwa Bello (AMAC Area Office)',
+    enumeratedAt: '2026-11-12T09:15:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-20T16:00:00Z',
+    areaOfficerReviewer: 'Mrs. Hauwa Bello',
+    approvedByOfficer: 'Alhaji Musa Abdullahi',
+    trustees: [
+      { id: 'TR-FCT-01', fullName: 'Mrs. Ngozi Okafor', role: 'President', phone: '+234 803 555 0199', gender: 'Female', nationalIdNumber: '88291029384' }
+    ]
+  },
+  {
+    id: 'COOP-NG-KN-2026-0001',
+    enumerationCode: 'ENUM-KN-2026-00021',
+    registrationNumber: 'KN-COOP-2026-00021',
+    certificateControlNumber: 'CERT-NG-KN-2026-00021',
+    name: 'Kano Groundnut & Grains Aggregation Cooperative Society',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'NG-KN',
+    stateName: 'Kano State',
+    lgaId: 'NG-KN-NASARAWA',
+    lgaName: 'Nasarawa LGA',
+    wardId: 'WRD-NSR-01',
+    wardName: 'Nasarawa GRA Ward',
+    physicalAddress: 'Dawanau Market Road, Nasarawa, Kano',
+    gpsLatitude: '12.0022° N',
+    gpsLongitude: '8.5920° E',
+    foundedYear: 2022,
+    maleMembers: 160,
+    femaleMembers: 95,
+    youthMembers: 90,
+    totalMembers: 255,
+    shareCapitalNaira: 18500000,
+    totalSavingsNaira: 39400000,
+    activeLoanPortfolioNaira: 22000000,
+    annualTurnoverNaira: 96000000,
+    primaryBankName: 'First Bank of Nigeria',
+    accountNumberMasked: '2049182736',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Alhaji Sani Danladi (Nasarawa Office)',
+    enumeratedAt: '2026-11-14T11:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Area Officer Endorsed — Pending State Director Approval',
+    areaOfficerReviewer: 'Alhaji Sani Danladi',
+    trustees: [
+      { id: 'TR-KN-01', fullName: 'Alhaji Yusuf Bayero', role: 'President', phone: '+234 803 777 8899', gender: 'Male', nationalIdNumber: '33918273645' }
+    ]
+  },
+  {
+    id: 'COOP-KE-NBO-2026-0001',
+    enumerationCode: 'ENUM-KE-2026-00101',
+    registrationNumber: 'KE-COOP-2026-00101',
+    certificateControlNumber: 'CERT-KE-NBO-2026-00101',
+    name: 'Nairobi Greenbelt Dairy & SACCO Society Ltd',
+    cooperativeType: 'Thrift, Credit & SACCO',
+    stateId: 'KE-NBO',
+    stateName: 'Nairobi County',
+    lgaId: 'KE-NBO-WESTLANDS',
+    lgaName: 'Westlands Sub-County',
+    wardId: 'WRD-WST-01',
+    wardName: 'Parklands / Highridge Ward',
+    physicalAddress: 'Waiyaki Way, Westlands, Nairobi',
+    gpsLatitude: '1.2647° S',
+    gpsLongitude: '36.8019° E',
+    foundedYear: 2018,
+    maleMembers: 180,
+    femaleMembers: 215,
+    youthMembers: 120,
+    totalMembers: 395,
+    shareCapitalNaira: 28000000,
+    totalSavingsNaira: 64000000,
+    activeLoanPortfolioNaira: 42500000,
+    annualTurnoverNaira: 98000000,
+    primaryBankName: 'Co-operative Bank of Kenya',
+    accountNumberMasked: '0112938475',
+    captureChannel: 'Self-Service Portal',
+    enumeratedByOfficer: 'Ms. Grace Wanjiku (Westlands Sub-County)',
+    enumeratedAt: '2026-11-16T08:45:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-23T12:15:00Z',
+    areaOfficerReviewer: 'Ms. Grace Wanjiku',
+    approvedByOfficer: 'Mr. Peter Kamau',
+    trustees: [
+      { id: 'TR-KE-01', fullName: 'Mrs. Maryanne Wambui', role: 'President', phone: '+254 722 889 100', gender: 'Female', nationalIdNumber: '28391042' }
+    ]
+  },
+  {
+    id: 'COOP-KE-KSM-2026-0001',
+    enumerationCode: 'ENUM-KE-2026-00104',
+    registrationNumber: 'KE-COOP-2026-00104',
+    certificateControlNumber: 'CERT-KE-KSM-2026-00104',
+    name: 'Lake Victoria Fisherfolk & Rice Growers Cooperative Ltd',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'KE-KSM',
+    stateName: 'Kisumu County',
+    lgaId: 'KE-KSM-CENTRAL',
+    lgaName: 'Kisumu Central Sub-County',
+    wardId: 'WRD-KSMC-01',
+    wardName: 'Milimani Ward',
+    physicalAddress: 'Oginga Odinga Street, Kisumu',
+    gpsLatitude: '0.0917° S',
+    gpsLongitude: '34.7680° E',
+    foundedYear: 2021,
+    maleMembers: 112,
+    femaleMembers: 128,
+    youthMembers: 74,
+    totalMembers: 240,
+    shareCapitalNaira: 14500000,
+    totalSavingsNaira: 31200000,
+    activeLoanPortfolioNaira: 18400000,
+    annualTurnoverNaira: 54000000,
+    primaryBankName: 'KCB Bank Kenya',
+    accountNumberMasked: '1102938411',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mr. George Otieno (Kisumu Central)',
+    enumeratedAt: '2026-11-17T10:30:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Area Officer Endorsed — Pending State Director Approval',
+    areaOfficerReviewer: 'Mr. George Otieno',
+    trustees: [
+      { id: 'TR-KE-02', fullName: 'Mr. Samuel Omondi', role: 'President', phone: '+254 733 412 550', gender: 'Male', nationalIdNumber: '24910234' }
+    ]
+  },
+  {
+    id: 'COOP-GH-AS-2026-0001',
+    enumerationCode: 'ENUM-GH-2026-00042',
+    registrationNumber: 'GH-COOP-2026-00042',
+    certificateControlNumber: 'CERT-GH-AS-2026-00042',
+    name: 'Kumasi Golden Cocoa Farmers Cooperative Union',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'GH-AS',
+    stateName: 'Ashanti Region',
+    lgaId: 'GH-AS-KUMASI',
+    lgaName: 'Kumasi Metropolitan District',
+    wardId: 'WRD-KMA-01',
+    wardName: 'Adum Electoral Area',
+    physicalAddress: 'Prempeh II Street, Adum, Kumasi',
+    gpsLatitude: '6.6885° N',
+    gpsLongitude: '1.6244° W',
+    foundedYear: 2019,
+    maleMembers: 230,
+    femaleMembers: 185,
+    youthMembers: 95,
+    totalMembers: 415,
+    shareCapitalNaira: 21000000,
+    totalSavingsNaira: 52000000,
+    activeLoanPortfolioNaira: 29500000,
+    annualTurnoverNaira: 112000000,
+    primaryBankName: 'GCB Bank Ghana',
+    accountNumberMasked: '6019283741',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mrs. Abena Boateng (Kumasi District)',
+    enumeratedAt: '2026-11-15T14:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-21T09:45:00Z',
+    areaOfficerReviewer: 'Mrs. Akosua Osei',
+    approvedByOfficer: 'Mrs. Abena Boateng',
+    trustees: [
+      { id: 'TR-GH-01', fullName: 'Nana Yaw Oppong', role: 'President', phone: '+233 24 550 1122', gender: 'Male', nationalIdNumber: 'GHA-8829102-1' }
+    ]
+  },
+  {
+    id: 'COOP-GH-AA-2026-0001',
+    enumerationCode: 'ENUM-GH-2026-00045',
+    registrationNumber: 'GH-COOP-2026-00045',
+    certificateControlNumber: 'CERT-GH-AA-2026-00045',
+    name: 'Osu Women Shea & Crafts Marketing Cooperative',
+    cooperativeType: 'Women & Youth Enterprise Cooperative',
+    stateId: 'GH-AA',
+    stateName: 'Greater Accra Region',
+    lgaId: 'GH-AA-ACCRA',
+    lgaName: 'Accra Metropolitan District',
+    wardId: 'WRD-AMA-01',
+    wardName: 'Osu Klottey Electoral Area',
+    physicalAddress: 'Oxford Street, Osu, Accra',
+    gpsLatitude: '5.5560° N',
+    gpsLongitude: '0.1820° W',
+    foundedYear: 2023,
+    maleMembers: 18,
+    femaleMembers: 142,
+    youthMembers: 88,
+    totalMembers: 160,
+    shareCapitalNaira: 8400000,
+    totalSavingsNaira: 19600000,
+    activeLoanPortfolioNaira: 9200000,
+    annualTurnoverNaira: 34000000,
+    primaryBankName: 'Ecobank Ghana',
+    accountNumberMasked: '1440291823',
+    captureChannel: 'Self-Service Portal',
+    enumeratedByOfficer: 'Mr. Kofi Mensah (Accra Metro)',
+    enumeratedAt: '2026-11-18T11:20:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Submitted — Pending Area Officer Review',
+    trustees: [
+      { id: 'TR-GH-02', fullName: 'Ms. Efua Sutherland', role: 'President', phone: '+233 20 882 9910', gender: 'Female', nationalIdNumber: 'GHA-9910293-4' }
+    ]
+  },
+  {
+    id: 'COOP-EG-C-2026-0001',
+    enumerationCode: 'ENUM-EG-2026-00011',
+    registrationNumber: 'EG-COOP-2026-00011',
+    certificateControlNumber: 'CERT-EG-C-2026-00011',
+    name: 'Delta Nile Agro-Processing Cooperative Society',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'EG-C',
+    stateName: 'Cairo Governorate',
+    lgaId: 'EG-C-MAADI',
+    lgaName: 'Maadi Markaz / District',
+    wardId: 'WRD-MAD-01',
+    wardName: 'Degla Shiyakha',
+    physicalAddress: 'Road 9, Maadi, Cairo',
+    gpsLatitude: '29.9602° N',
+    gpsLongitude: '31.2569° E',
+    foundedYear: 2020,
+    maleMembers: 155,
+    femaleMembers: 125,
+    youthMembers: 70,
+    totalMembers: 280,
+    shareCapitalNaira: 24000000,
+    totalSavingsNaira: 58000000,
+    activeLoanPortfolioNaira: 31000000,
+    annualTurnoverNaira: 89000000,
+    primaryBankName: 'National Bank of Egypt',
+    accountNumberMasked: '3091827364',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Eng. Karim Hassan (Maadi Desk)',
+    enumeratedAt: '2026-11-14T10:15:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-22T15:00:00Z',
+    areaOfficerReviewer: 'Eng. Karim Hassan',
+    approvedByOfficer: 'Dr. Tarek El-Masry',
+    trustees: [
+      { id: 'TR-EG-01', fullName: 'Mr. Ahmed Mansour', role: 'President', phone: '+20 100 554 3210', gender: 'Male', nationalIdNumber: '29004120101234' }
+    ]
+  },
+  {
+    id: 'COOP-SN-DK-2026-0001',
+    enumerationCode: 'ENUM-SN-2026-00015',
+    registrationNumber: 'SN-COOP-2026-00015',
+    certificateControlNumber: 'CERT-SN-DK-2026-00015',
+    name: 'Coopérative Agricole Teranga de Dakar',
+    cooperativeType: 'Multipurpose Cooperative',
+    stateId: 'SN-DK',
+    stateName: 'Dakar Région',
+    lgaId: 'SN-DK-PLATEAU',
+    lgaName: 'Dakar-Plateau Département',
+    wardId: 'WRD-PLT-01',
+    wardName: 'Commune de Dakar-Plateau',
+    physicalAddress: 'Avenue Léopold Sédar Senghor, Dakar',
+    gpsLatitude: '14.6708° N',
+    gpsLongitude: '17.4380° W',
+    foundedYear: 2021,
+    maleMembers: 92,
+    femaleMembers: 138,
+    youthMembers: 80,
+    totalMembers: 230,
+    shareCapitalNaira: 16500000,
+    totalSavingsNaira: 41000000,
+    activeLoanPortfolioNaira: 22500000,
+    annualTurnoverNaira: 67000000,
+    primaryBankName: 'CBAO Groupe Attijariwafa',
+    accountNumberMasked: '0029182734',
+    captureChannel: 'Self-Service Portal',
+    enumeratedByOfficer: 'Mme. Aminata Ndiaye (Dakar-Plateau)',
+    enumeratedAt: '2026-11-16T12:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-24T10:00:00Z',
+    areaOfficerReviewer: 'Mme. Aminata Ndiaye',
+    approvedByOfficer: 'M. Moussa Diop',
+    trustees: [
+      { id: 'TR-SN-01', fullName: 'Mme. Fatou Sall', role: 'President', phone: '+221 77 332 1190', gender: 'Female', nationalIdNumber: 'SN-1988-0412' }
+    ]
+  },
+  {
+    id: 'COOP-TZ-DSM-2026-0001',
+    enumerationCode: 'ENUM-TZ-2026-00027',
+    registrationNumber: 'TZ-COOP-2026-00027',
+    certificateControlNumber: 'CERT-TZ-DSM-2026-00027',
+    name: 'Kilimanjaro & Ilala AMCOS Cooperative Society',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'TZ-DSM',
+    stateName: 'Dar es Salaam Region',
+    lgaId: 'TZ-DSM-ILALA',
+    lgaName: 'Ilala District (Wilaya)',
+    wardId: 'WRD-ILL-01',
+    wardName: 'Kariakoo Kata',
+    physicalAddress: 'Uhuru Street, Ilala, Dar es Salaam',
+    gpsLatitude: '6.8161° S',
+    gpsLongitude: '39.2804° E',
+    foundedYear: 2020,
+    maleMembers: 145,
+    femaleMembers: 135,
+    youthMembers: 65,
+    totalMembers: 280,
+    shareCapitalNaira: 19000000,
+    totalSavingsNaira: 46500000,
+    activeLoanPortfolioNaira: 27000000,
+    annualTurnoverNaira: 79000000,
+    primaryBankName: 'CRDB Bank Tanzania',
+    accountNumberMasked: '0152938471',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mr. Juma Mussa (Ilala Wilaya)',
+    enumeratedAt: '2026-11-17T09:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-23T14:20:00Z',
+    areaOfficerReviewer: 'Mr. Juma Mussa',
+    approvedByOfficer: 'Mrs. Neema Mwambene',
+    trustees: [
+      { id: 'TR-TZ-01', fullName: 'Mr. Hassan Bakari', role: 'President', phone: '+255 754 881 200', gender: 'Male', nationalIdNumber: '19850312-14102' }
+    ]
+  },
+  {
+    id: 'COOP-RW-KGL-2026-0001',
+    enumerationCode: 'ENUM-RW-2026-00031',
+    registrationNumber: 'RW-COOP-2026-00031',
+    certificateControlNumber: 'CERT-RW-KGL-2026-00031',
+    name: 'Kigali Umurenge Coffee & SACCO Cooperative',
+    cooperativeType: 'Thrift, Credit & SACCO',
+    stateId: 'RW-KGL',
+    stateName: 'Kigali City',
+    lgaId: 'RW-KGL-GASABO',
+    lgaName: 'Gasabo District',
+    wardId: 'WRD-GSB-01',
+    wardName: 'Kimihurura Sector',
+    physicalAddress: 'KG 7 Ave, Kimihurura, Kigali',
+    gpsLatitude: '1.9536° S',
+    gpsLongitude: '30.0928° E',
+    foundedYear: 2019,
+    maleMembers: 165,
+    femaleMembers: 195,
+    youthMembers: 105,
+    totalMembers: 360,
+    shareCapitalNaira: 22500000,
+    totalSavingsNaira: 54000000,
+    activeLoanPortfolioNaira: 33000000,
+    annualTurnoverNaira: 91000000,
+    primaryBankName: 'Bank of Kigali',
+    accountNumberMasked: '0004192837',
+    captureChannel: 'Self-Service Portal',
+    enumeratedByOfficer: 'Ms. Aline Uwimana (Gasabo District)',
+    enumeratedAt: '2026-11-18T08:30:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-24T11:10:00Z',
+    areaOfficerReviewer: 'Ms. Aline Uwimana',
+    approvedByOfficer: 'Mr. Jean-Paul Habimana',
+    trustees: [
+      { id: 'TR-RW-01', fullName: 'Mrs. Claudine Mukamana', role: 'President', phone: '+250 788 441 900', gender: 'Female', nationalIdNumber: '1198670041928' }
+    ]
+  },
+  {
+    id: 'COOP-LS-MSU-2026-0001',
+    enumerationCode: 'ENUM-LS-2026-00012',
+    registrationNumber: 'LS-COOP-2026-00012',
+    certificateControlNumber: 'CERT-LS-MSU-2026-00012',
+    name: 'Maluti Highland Wool, Mohair & SACCO Cooperative Ltd',
+    cooperativeType: 'Agricultural & Produce Cooperative',
+    stateId: 'LS-MSU',
+    stateName: 'Maseru District',
+    lgaId: 'LS-MSU-CENTRAL',
+    lgaName: 'Maseru Central Constituency',
+    wardId: 'WRD-MSU-01',
+    wardName: 'Maseru Urban Community Council',
+    physicalAddress: 'Kingsway Road, Maseru Central',
+    gpsLatitude: '29.3167° S',
+    gpsLongitude: '27.4833° E',
+    foundedYear: 2020,
+    maleMembers: 120,
+    femaleMembers: 145,
+    youthMembers: 60,
+    totalMembers: 265,
+    shareCapitalNaira: 15500000,
+    totalSavingsNaira: 38000000,
+    activeLoanPortfolioNaira: 21000000,
+    annualTurnoverNaira: 62000000,
+    primaryBankName: 'Standard Lesotho Bank',
+    accountNumberMasked: '9080012345',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Mr. Teboho Mohapi (Maseru Central)',
+    enumeratedAt: '2026-11-18T10:00:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-24T13:00:00Z',
+    areaOfficerReviewer: 'Mr. Teboho Mohapi',
+    approvedByOfficer: 'Mrs. Lineo Mokoena',
+    trustees: [
+      { id: 'TR-LS-01', fullName: 'Mr. Rethabile Molefe', role: 'President', phone: '+266 5888 2200', gender: 'Male', nationalIdNumber: 'LS-9920183' }
+    ]
+  },
+  {
+    id: 'COOP-BW-SE-2026-0001',
+    enumerationCode: 'ENUM-BW-2026-00019',
+    registrationNumber: 'BW-COOP-2026-00019',
+    certificateControlNumber: 'CERT-BW-SE-2026-00019',
+    name: 'Gaborone Cattle & AMCU Marketing Cooperative Society',
+    cooperativeType: 'Dairy & Livestock Cooperative',
+    stateId: 'BW-SE',
+    stateName: 'South-East District (Gaborone)',
+    lgaId: 'BW-SE-GAB',
+    lgaName: 'Gaborone Sub-District',
+    wardId: 'WRD-GAB-01',
+    wardName: 'Gaborone Central Ward',
+    physicalAddress: 'Plot 42, Main Mall, Gaborone',
+    gpsLatitude: '24.6282° S',
+    gpsLongitude: '25.9231° E',
+    foundedYear: 2019,
+    maleMembers: 150,
+    femaleMembers: 110,
+    youthMembers: 55,
+    totalMembers: 260,
+    shareCapitalNaira: 21000000,
+    totalSavingsNaira: 49500000,
+    activeLoanPortfolioNaira: 28000000,
+    annualTurnoverNaira: 88000000,
+    primaryBankName: 'First National Bank Botswana',
+    accountNumberMasked: '6209182736',
+    captureChannel: 'Area Officer Field Tablet',
+    enumeratedByOfficer: 'Ms. Lorato Sekgoma (Gaborone Sub-District)',
+    enumeratedAt: '2026-11-19T09:15:00Z',
+    enumerationStatus: 'Enumerated & Verified',
+    registrationStage: 'Approved & Certificate Issued',
+    certificateIssuedAt: '2026-11-25T10:30:00Z',
+    areaOfficerReviewer: 'Ms. Lorato Sekgoma',
+    approvedByOfficer: 'Mr. Kabelo Kgosi',
+    trustees: [
+      { id: 'TR-BW-01', fullName: 'Mr. Tshepo Mogae', role: 'President', phone: '+267 71 334 550', gender: 'Male', nationalIdNumber: 'BW-44102938' }
+    ]
   }
+];
+
+const INITIAL_STATUTORY_FEE_CATEGORIES: StatutoryFeeCategory[] = [
+  {
+    id: 'FEE-CAT-01',
+    name: 'Annual Regulatory Supervision & Audit Levy',
+    defaultAmount: 125000,
+    frequency: 'Annual',
+    isActive: true,
+  },
+  {
+    id: 'FEE-CAT-02',
+    name: 'Cooperative Registration & Name Reservation Fee',
+    defaultAmount: 50000,
+    frequency: 'One-Time',
+    isActive: true,
+  },
+  {
+    id: 'FEE-CAT-03',
+    name: 'Certificate Issuance & Seal Duty',
+    defaultAmount: 25000,
+    frequency: 'Per Request',
+    isActive: true,
+  },
+  {
+    id: 'FEE-CAT-04',
+    name: 'Bye-Law Amendment & Filing Fee',
+    defaultAmount: 35000,
+    frequency: 'Per Filing',
+    isActive: true,
+  },
 ];
 
 const INITIAL_LEVY_INVOICES: KadunaLevyInvoice[] = [
@@ -954,6 +1588,132 @@ const INITIAL_LEVY_INVOICES: KadunaLevyInvoice[] = [
     tellerNumber: 'ZEN-BARNAWA-119203',
     issuedAt: '2026-11-25T13:15:00Z',
     paidAt: '2026-11-26T15:10:00Z'
+  },
+  {
+    id: 'INV-LA-2026-001',
+    invoiceNumber: 'CP-LA-2026-1001',
+    cooperativeId: 'COOP-NG-LA-2026-0001',
+    cooperativeName: 'Lagos Island Tech & Artisans Multipurpose Cooperative Ltd',
+    lgaId: 'NG-LA-IKEJA',
+    lgaName: 'Ikeja LGA',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 150000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'PSK-LA-9910293',
+    issuedAt: '2026-11-18T09:00:00Z',
+    paidAt: '2026-11-18T09:05:00Z'
+  },
+  {
+    id: 'INV-KE-2026-001',
+    invoiceNumber: 'CP-KE-2026-2001',
+    cooperativeId: 'COOP-KE-NBO-2026-0001',
+    cooperativeName: 'Nairobi Greenbelt Dairy & SACCO Society Ltd',
+    lgaId: 'KE-NBO-WESTLANDS',
+    lgaName: 'Westlands Sub-County',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 95000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'PSK-KE-4410291',
+    issuedAt: '2026-11-20T10:00:00Z',
+    paidAt: '2026-11-20T10:08:00Z'
+  },
+  {
+    id: 'INV-GH-2026-001',
+    invoiceNumber: 'CP-GH-2026-3001',
+    cooperativeId: 'COOP-GH-AS-2026-0001',
+    cooperativeName: 'Kumasi Golden Cocoa Farmers Cooperative Union',
+    lgaId: 'GH-AS-KUMASI',
+    lgaName: 'Kumasi Metropolitan District',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 80000,
+    status: 'Pending Payment',
+    issuedAt: '2026-11-22T09:00:00Z'
+  },
+  {
+    id: 'INV-EG-2026-001',
+    invoiceNumber: 'CP-EG-2026-4001',
+    cooperativeId: 'COOP-EG-C-2026-0001',
+    cooperativeName: 'Delta Nile Agro-Processing Cooperative Society',
+    lgaId: 'EG-C-MAADI',
+    lgaName: 'Maadi Markaz / District',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 110000,
+    status: 'Paid & Verified',
+    paymentChannel: 'Bank Branch Teller Upload',
+    paymentReference: 'NBE-EG-771201',
+    issuedAt: '2026-11-21T11:00:00Z',
+    paidAt: '2026-11-21T14:30:00Z'
+  },
+  {
+    id: 'INV-SN-2026-001',
+    invoiceNumber: 'CP-SN-2026-5001',
+    cooperativeId: 'COOP-SN-DK-2026-0001',
+    cooperativeName: 'Coopérative Agricole Teranga de Dakar',
+    lgaId: 'SN-DK-PLATEAU',
+    lgaName: 'Dakar-Plateau Département',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 75000,
+    status: 'Pending Payment',
+    issuedAt: '2026-11-23T08:00:00Z'
+  },
+  {
+    id: 'INV-TZ-2026-001',
+    invoiceNumber: 'CP-TZ-2026-6001',
+    cooperativeId: 'COOP-TZ-DSM-2026-0001',
+    cooperativeName: 'Kilimanjaro & Ilala AMCOS Cooperative Society',
+    lgaId: 'TZ-DSM-ILALA',
+    lgaName: 'Ilala District (Wilaya)',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 90000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'PSK-TZ-882910',
+    issuedAt: '2026-11-22T12:00:00Z',
+    paidAt: '2026-11-22T12:12:00Z'
+  },
+  {
+    id: 'INV-RW-2026-001',
+    invoiceNumber: 'CP-RW-2026-7001',
+    cooperativeId: 'COOP-RW-KGL-2026-0001',
+    cooperativeName: 'Kigali Umurenge Coffee & SACCO Cooperative',
+    lgaId: 'RW-KGL-GASABO',
+    lgaName: 'Gasabo District',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 85000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'PSK-RW-551029',
+    issuedAt: '2026-11-24T09:00:00Z',
+    paidAt: '2026-11-24T09:07:00Z'
+  },
+  {
+    id: 'INV-LS-2026-001',
+    invoiceNumber: 'CP-LS-2026-8001',
+    cooperativeId: 'COOP-LS-MSU-2026-0001',
+    cooperativeName: 'Maluti Highland Wool, Mohair & SACCO Cooperative Ltd',
+    lgaId: 'LS-MSU-CENTRAL',
+    lgaName: 'Maseru Central Constituency',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 45000,
+    status: 'Paid & Verified',
+    paymentChannel: 'CooPay Online Instant Transfer',
+    paymentReference: 'PSK-LS-772109',
+    issuedAt: '2026-11-24T10:00:00Z',
+    paidAt: '2026-11-24T10:06:00Z'
+  },
+  {
+    id: 'INV-BW-2026-001',
+    invoiceNumber: 'CP-BW-2026-9001',
+    cooperativeId: 'COOP-BW-SE-2026-0001',
+    cooperativeName: 'Gaborone Cattle & AMCU Marketing Cooperative Society',
+    lgaId: 'BW-SE-GAB',
+    lgaName: 'Gaborone Sub-District',
+    feeCategory: 'Annual Regulatory Supervision & Audit Levy',
+    amountNaira: 65000,
+    status: 'Pending Payment',
+    issuedAt: '2026-11-25T09:00:00Z'
   }
 ];
 
@@ -1043,10 +1803,110 @@ const INITIAL_ACCOUNT_SUBMISSIONS: KadunaAccountSubmission[] = [
     submittedAt: '2026-11-27T10:15:00Z',
     status: 'Submitted',
     sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-LA-2026-001',
+    submissionRef: 'RET-LA-2026-00018',
+    cooperativeId: 'COOP-NG-LA-2026-0001',
+    cooperativeName: 'Lagos Island Tech & Artisans Multipurpose Cooperative Ltd',
+    lgaId: 'NG-LA-IKEJA',
+    lgaName: 'Ikeja LGA',
+    wardName: 'Alausa Ward',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 124000000,
+    netSurplusNaira: 26400000,
+    totalAssetsNaira: 158000000,
+    memberSavingsNaira: 78500000,
+    loanPortfolioNaira: 46200000,
+    externalAuditorFirm: 'Adebayo & Partners Chartered Accountants',
+    submittedBy: 'Mr. Babatunde Ojo (President)',
+    submittedAt: '2026-11-25T11:00:00Z',
+    status: 'Accepted',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-KE-2026-001',
+    submissionRef: 'RET-KE-2026-00101',
+    cooperativeId: 'COOP-KE-NBO-2026-0001',
+    cooperativeName: 'Nairobi Greenbelt Dairy & SACCO Society Ltd',
+    lgaId: 'KE-NBO-WESTLANDS',
+    lgaName: 'Westlands Sub-County',
+    wardName: 'Parklands / Highridge Ward',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 98000000,
+    netSurplusNaira: 19200000,
+    totalAssetsNaira: 132000000,
+    memberSavingsNaira: 64000000,
+    loanPortfolioNaira: 42500000,
+    externalAuditorFirm: 'Nairobi Prudential Audit LLP',
+    submittedBy: 'Mrs. Maryanne Wambui (President)',
+    submittedAt: '2026-11-24T09:45:00Z',
+    status: 'Accepted',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-GH-2026-001',
+    submissionRef: 'RET-GH-2026-00042',
+    cooperativeId: 'COOP-GH-AS-2026-0001',
+    cooperativeName: 'Kumasi Golden Cocoa Farmers Cooperative Union',
+    lgaId: 'GH-AS-KUMASI',
+    lgaName: 'Kumasi Metropolitan District',
+    wardName: 'Adum Electoral Area',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 112000000,
+    netSurplusNaira: 21500000,
+    totalAssetsNaira: 141000000,
+    memberSavingsNaira: 52000000,
+    loanPortfolioNaira: 29500000,
+    externalAuditorFirm: 'Ashanti Certified Auditors',
+    submittedBy: 'Nana Yaw Oppong (President)',
+    submittedAt: '2026-11-26T14:20:00Z',
+    status: 'Under Review',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-LS-2026-001',
+    submissionRef: 'RET-LS-2026-00012',
+    cooperativeId: 'COOP-LS-MSU-2026-0001',
+    cooperativeName: 'Maluti Highland Wool, Mohair & SACCO Cooperative Ltd',
+    lgaId: 'LS-MSU-CENTRAL',
+    lgaName: 'Maseru Central Constituency',
+    wardName: 'Maseru Urban Community Council',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 62000000,
+    netSurplusNaira: 12400000,
+    totalAssetsNaira: 84000000,
+    memberSavingsNaira: 38000000,
+    loanPortfolioNaira: 21000000,
+    externalAuditorFirm: 'Maseru Chartered Auditors',
+    submittedBy: 'Mr. Rethabile Molefe (President)',
+    submittedAt: '2026-11-25T10:15:00Z',
+    status: 'Accepted',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
+  },
+  {
+    id: 'AS-BW-2026-001',
+    submissionRef: 'RET-BW-2026-00019',
+    cooperativeId: 'COOP-BW-SE-2026-0001',
+    cooperativeName: 'Gaborone Cattle & AMCU Marketing Cooperative Society',
+    lgaId: 'BW-SE-GAB',
+    lgaName: 'Gaborone Sub-District',
+    wardName: 'Gaborone Central Ward',
+    financialYear: 'FY 2025/2026',
+    totalRevenueNaira: 88000000,
+    netSurplusNaira: 17800000,
+    totalAssetsNaira: 112000000,
+    memberSavingsNaira: 49500000,
+    loanPortfolioNaira: 28000000,
+    externalAuditorFirm: 'Botswana Prudential Audit LLP',
+    submittedBy: 'Mr. Tshepo Mogae (President)',
+    submittedAt: '2026-11-26T09:00:00Z',
+    status: 'Submitted',
+    sourceChannel: 'Coopatrix Direct Financial Transmission'
   }
 ];
 
-const INITIAL_MEMBERS: KadunaCooperativeMember[] = [
+const INITIAL_MEMBERS: KadunaCooperativeMember[] = buildSeededMembers([
   {
     id: 'MEM-KD-001',
     memberNumber: 'ZSM-2026-001',
@@ -1177,9 +2037,10 @@ const INITIAL_MEMBERS: KadunaCooperativeMember[] = [
     nextOfKinRelationship: 'Spouse',
     nextOfKinPhone: '+234 803 771 8821'
   }
-];
+]);
 
-const INITIAL_SAVINGS_TRANSACTIONS: KadunaSavingsTransaction[] = [
+const INITIAL_SAVINGS_TRANSACTIONS: KadunaSavingsTransaction[] =
+  buildSeededSavingsTransactions([
   {
     id: 'SAV-TX-001',
     reference: 'DEP-KD-2026-9012',
@@ -1240,9 +2101,9 @@ const INITIAL_SAVINGS_TRANSACTIONS: KadunaSavingsTransaction[] = [
     postedBy: 'Mr. Yohanna Auta (Treasurer)',
     postedAt: '2026-11-28T09:50:00Z'
   }
-];
+], INITIAL_MEMBERS);
 
-const INITIAL_LOANS: KadunaLoanRecord[] = [
+const INITIAL_LOANS: KadunaLoanRecord[] = buildSeededLoans([
   {
     id: 'LN-KD-2026-001',
     loanNumber: 'ZSM-LN-2026-041',
@@ -1461,7 +2322,7 @@ const INITIAL_LOANS: KadunaLoanRecord[] = [
       }
     ]
   }
-];
+], INITIAL_MEMBERS);
 
 function buildInitialDividendAllocations(
   members: KadunaCooperativeMember[],
@@ -1621,11 +2482,31 @@ const INITIAL_SETUP_CONFIG: CoopatrixSetupConfig = {
   lastConfiguredAt: '2026-11-24T15:00:00Z'
 };
 
+const RECONCILED_PRIMARY_TOTALS =
+  computeReconciledCooperativeTotals(INITIAL_MEMBERS);
+
+const RECONCILED_COOPERATIVES: KadunaCooperativeRecord[] =
+  INITIAL_COOPERATIVES.map((coop, idx) =>
+    idx === 0 ? { ...coop, ...RECONCILED_PRIMARY_TOTALS } : coop,
+  );
+
+const RECONCILED_ACCOUNT_SUBMISSIONS: KadunaAccountSubmission[] =
+  INITIAL_ACCOUNT_SUBMISSIONS.map((sub, idx) =>
+    idx === 0
+      ? {
+          ...sub,
+          memberSavingsNaira: RECONCILED_PRIMARY_TOTALS.totalSavingsNaira,
+          loanPortfolioNaira: RECONCILED_PRIMARY_TOTALS.activeLoanPortfolioNaira,
+        }
+      : sub,
+  );
+
 export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
       goldenCooperativeId: 'COOP-NG-KD-2026-0001',
-      cooperatives: INITIAL_COOPERATIVES,
+      cooperatives: RECONCILED_COOPERATIVES,
       levyInvoices: INITIAL_LEVY_INVOICES,
-      accountSubmissions: INITIAL_ACCOUNT_SUBMISSIONS,
+      statutoryFeeCategories: INITIAL_STATUTORY_FEE_CATEGORIES,
+      accountSubmissions: RECONCILED_ACCOUNT_SUBMISSIONS,
       coopatrixSetup: INITIAL_SETUP_CONFIG,
       members: INITIAL_MEMBERS,
       savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,
@@ -1769,6 +2650,33 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         }));
       },
 
+      updateExecutiveTenure: (
+        cooperativeId,
+        trusteeId,
+        tenureStartDate,
+        tenureEndDate,
+      ) => {
+        set((state) => ({
+          cooperatives: state.cooperatives.map((coop) => {
+            if (coop.id !== cooperativeId) return coop;
+            const updatedTrustees = coop.trustees.map((t) =>
+              t.id === trusteeId
+                ? { ...t, tenureStartDate, tenureEndDate }
+                : t,
+            );
+            const earliestEnd = updatedTrustees
+              .map((t) => t.tenureEndDate)
+              .filter((d): d is string => Boolean(d))
+              .sort()[0];
+            return {
+              ...coop,
+              trustees: updatedTrustees,
+              executiveTenureExpiry: earliestEnd ?? coop.executiveTenureExpiry,
+            };
+          }),
+        }));
+      },
+
       payLevyInvoice: (
         invoiceId,
         channel,
@@ -1824,6 +2732,42 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           levyInvoices: [created, ...state.levyInvoices]
         }));
         return created;
+      },
+
+      addStatutoryFeeCategory: (payload) => {
+        const created: StatutoryFeeCategory = {
+          id: `FEE-CAT-${Date.now()}`,
+          name: payload.name.trim(),
+          defaultAmount: Math.max(0, payload.defaultAmount),
+          frequency: payload.frequency,
+          isActive: payload.isActive,
+        };
+        set((state) => ({
+          statutoryFeeCategories: [...state.statutoryFeeCategories, created],
+        }));
+        return created;
+      },
+
+      updateStatutoryFeeCategory: (id, patch) => {
+        set((state) => ({
+          statutoryFeeCategories: state.statutoryFeeCategories.map((cat) =>
+            cat.id === id
+              ? {
+                  ...cat,
+                  ...patch,
+                  name: patch.name !== undefined ? patch.name.trim() : cat.name,
+                }
+              : cat,
+          ),
+        }));
+      },
+
+      deleteStatutoryFeeCategory: (id) => {
+        set((state) => ({
+          statutoryFeeCategories: state.statutoryFeeCategories.filter(
+            (cat) => cat.id !== id,
+          ),
+        }));
       },
 
       verifyTellerInvoice: (invoiceId, verifierName) => {
@@ -2075,7 +3019,7 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
       postSavingsWithdrawal: (payload) => {
         const member =
           get().members.find((m) => m.id === payload.memberId) || get().members[0];
-        const ratio = computeMemberWithdrawableSavings(member, 1.0);
+        const ratio = computeMemberWithdrawableSavings(member);
 
         if (ratio.isLockedByLoanRatio) {
           return {
@@ -2126,6 +3070,14 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         }));
 
         return { ok: true, tx };
+      },
+
+      updateMemberWithdrawalRule: (memberId, rule) => {
+        set((state) => ({
+          members: state.members.map((m) =>
+            m.id === memberId ? { ...m, withdrawalRule: rule } : m,
+          ),
+        }));
       },
 
       castLoanCommitteeVote: (loanId, voteInput) => {
@@ -2421,9 +3373,10 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
 
       resetKadunaDemo: () => {
         set({
-          cooperatives: INITIAL_COOPERATIVES,
+          cooperatives: RECONCILED_COOPERATIVES,
           levyInvoices: INITIAL_LEVY_INVOICES,
-          accountSubmissions: INITIAL_ACCOUNT_SUBMISSIONS,
+          statutoryFeeCategories: INITIAL_STATUTORY_FEE_CATEGORIES,
+          accountSubmissions: RECONCILED_ACCOUNT_SUBMISSIONS,
           coopatrixSetup: INITIAL_SETUP_CONFIG,
           members: INITIAL_MEMBERS,
           savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,

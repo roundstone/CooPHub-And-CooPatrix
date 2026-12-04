@@ -101,7 +101,7 @@ export interface TranslationStudioEntry {
   modulePrefix: 'SH' | 'EN' | 'CE' | 'RG' | 'CP' | 'AS' | 'GV' | 'CS' | 'MB' | 'SC' | 'FM' | 'HR' | 'GS' | 'MH' | 'NF';
   contextNote: string;
   englishSource: string;
-  values: Record<SupportedLanguageCode, string>;
+  values: Partial<Record<SupportedLanguageCode, string>> & { en: string };
   status: 'APPROVED' | 'PENDING_REVIEW' | 'DRAFT';
   lastUpdatedBy: string;
   updatedAt: string;

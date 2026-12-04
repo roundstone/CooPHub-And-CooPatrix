@@ -62,7 +62,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { StatusBadge } from '@/components/shared';
-import { SUPPORTED_LANGUAGES } from '@/lib/i18n';
+import { getLanguagesForCountry } from '@/lib/i18n';
 import {
   COOPERATIVE_TYPE_CATALOG,
   usePermissions,
@@ -138,15 +138,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setTheme,
     toggleTheme,
     setLanguage,
+    hydrateLanguage,
   } = useUiStore();
   const { isOnline, pendingQueueCount, setOnlineStatus, triggerManualSync } =
     useOfflineSyncStore();
   const { hasAnyPermission, isCoopatrixModuleEnabled } = usePermissions();
 
-  // Hydrate persisted platform context & sync with route prefix (/coopatrix vs /coophub)
+  const [hasHydratedScope, setHasHydratedScope] = React.useState(false);
+
+  // Hydrate persisted platform/country/language context & sync with route prefix
   React.useEffect(() => {
     hydrateContextScope(pathname);
-  }, [hydrateContextScope, pathname]);
+    hydrateLanguage();
+    setHasHydratedScope(true);
+  }, [hydrateContextScope, hydrateLanguage, pathname]);
 
   // Ensure Light mode is the default and synchronize Zustand state with DOM on mount
   React.useEffect(() => {
@@ -176,8 +181,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const activeStateObj = SEED_STATES_OR_REGIONS.find(
-    (s) => s.id === activeStateId,
+    (s) => s.id === activeStateId && s.countryId === activeCountry.id,
   );
+  const availableLanguages = React.useMemo(
+    () => getLanguagesForCountry(activeCountry.id),
+    [activeCountry.id],
+  );
+
+  React.useEffect(() => {
+    if (!hasHydratedScope) return;
+    if (!availableLanguages.some((l) => l.code === language)) {
+      setLanguage('en');
+    }
+  }, [availableLanguages, hasHydratedScope, language, setLanguage]);
   const activeBranchObj = SEED_COOPERATIVE_BRANCHES.find(
     (b) => b.id === activeBranchId,
   );
@@ -554,7 +570,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SUPPORTED_LANGUAGES.map((l) => (
+                {availableLanguages.map((l) => (
                   <SelectItem key={l.code} value={l.code}>
                     {l.nativeName}
                   </SelectItem>

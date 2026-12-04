@@ -21,10 +21,20 @@ import {
   Printer,
   Receipt,
   Search,
+  SlidersHorizontal,
   Target,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -44,6 +54,8 @@ import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import {
+  DEFAULT_WITHDRAWAL_RULE,
+  type MemberWithdrawalRule,
   computeMemberWithdrawableSavings,
   type KadunaSavingsTransaction,
   useKadunaDemoStore,
@@ -65,7 +77,13 @@ export function SaccoSavingsScreen() {
     savingsTransactions,
     postSavingsDeposit,
     postSavingsWithdrawal,
+    updateMemberWithdrawalRule,
   } = useKadunaDemoStore();
+
+  const [ruleModalOpen, setRuleModalOpen] = React.useState(false);
+  const [draftRule, setDraftRule] = React.useState<MemberWithdrawalRule>(
+    DEFAULT_WITHDRAWAL_RULE,
+  );
 
   const [tellerMode, setTellerMode] = React.useState<'DEPOSIT' | 'WITHDRAWAL'>(
     'DEPOSIT',
@@ -450,17 +468,39 @@ export function SaccoSavingsScreen() {
                 </div>
 
                 {activeMember && (() => {
-                  const lockInfo = computeMemberWithdrawableSavings(activeMember, 1.0);
+                  const lockInfo = computeMemberWithdrawableSavings(activeMember);
+                  const openRuleModal = () => {
+                    setDraftRule(
+                      activeMember.withdrawalRule ?? DEFAULT_WITHDRAWAL_RULE,
+                    );
+                    setRuleModalOpen(true);
+                  };
                   return (
                     <div className="space-y-2.5 rounded-xl border border-border/80 bg-card-subtle/40 p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          Member Liquidity &amp; Collateral Rule
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={openRuleModal}
+                          className="h-7 px-2 text-[11px]"
+                        >
+                          <SlidersHorizontal className="me-1 h-3 w-3" />
+                          Configure Rule
+                        </Button>
+                      </div>
+
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
                           <span className="text-[10px] text-muted-foreground">
-                            Regular Compulsory Savings
+                            Qualifying Backing Pool
                           </span>
                           <p className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
                             {formatCurrency(
-                              activeMember.regularSavingsBalanceNaira,
+                              lockInfo.qualifyingBackingNaira,
                               activeCountry.currencySymbol,
                               0,
                             )}
@@ -468,11 +508,12 @@ export function SaccoSavingsScreen() {
                         </div>
                         <div>
                           <span className="text-[10px] text-muted-foreground">
-                            Active Loan Exposure
+                            Active Loan + Guaranteed
                           </span>
                           <p className="font-mono font-bold text-foreground">
                             {formatCurrency(
-                              lockInfo.activeLoanNaira,
+                              lockInfo.activeLoanNaira +
+                                lockInfo.guarantorEncumbranceNaira,
                               activeCountry.currencySymbol,
                               0,
                             )}
@@ -489,7 +530,11 @@ export function SaccoSavingsScreen() {
                       >
                         <div>
                           <span className="block text-[10px] font-semibold text-foreground">
-                            Available Withdrawable Balance (1:1 Collateral Rule)
+                            Available Withdrawable Balance (
+                            {lockInfo.appliedRule.ratioLimit > 0
+                              ? `${lockInfo.appliedRule.ratioLimit}:1 Rule`
+                              : 'Flexible Rule'}
+                            )
                           </span>
                           <span className="font-mono text-xs font-bold text-foreground">
                             {formatCurrency(
@@ -906,6 +951,234 @@ export function SaccoSavingsScreen() {
             onOpenChange={setReceiptModalOpen}
             artifact={receiptArtifact}
           />
+        )}
+
+        {activeMember && (
+          <Dialog open={ruleModalOpen} onOpenChange={setRuleModalOpen}>
+            <DialogContent className="sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle>
+                  Configure Member Withdrawal &amp; Collateral Rule
+                </DialogTitle>
+                <DialogDescription>
+                  Customize which savings, verified income, and guarantor
+                  offsets back {activeMember.fullName}&apos;s withdrawable
+                  balance.
+                </DialogDescription>
+              </DialogHeader>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateMemberWithdrawalRule(activeMember.id, draftRule);
+                  toast.success(
+                    `Updated withdrawal rule for ${activeMember.fullName}.`,
+                  );
+                  setRuleModalOpen(false);
+                }}
+                className="space-y-4 text-xs"
+              >
+                <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+                  <p className="font-semibold text-foreground">
+                    1. Qualifying Backing Sources
+                  </p>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={draftRule.includeRegularSavings}
+                      onChange={(e) =>
+                        setDraftRule((r) => ({
+                          ...r,
+                          includeRegularSavings: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                    <span>
+                      Include Regular Compulsory Savings (
+                      {formatCurrency(
+                        activeMember.regularSavingsBalanceNaira,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                      )
+                    </span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={draftRule.includeTargetSavings}
+                      onChange={(e) =>
+                        setDraftRule((r) => ({
+                          ...r,
+                          includeTargetSavings: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                    <span>
+                      Include Target Savings (
+                      {formatCurrency(
+                        activeMember.targetSavingsBalanceNaira,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                      )
+                    </span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label
+                      htmlFor="rule-income-allowance"
+                      className="text-xs font-semibold"
+                    >
+                      Reliable Income Allowance ({activeCountry.currencySymbol})
+                    </Label>
+                    <Input
+                      id="rule-income-allowance"
+                      type="number"
+                      min={0}
+                      value={draftRule.verifiedIncomeAllowanceNaira}
+                      onChange={(e) =>
+                        setDraftRule((r) => ({
+                          ...r,
+                          verifiedIncomeAllowanceNaira: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label
+                      htmlFor="rule-guarantor-cover"
+                      className="text-xs font-semibold"
+                    >
+                      Guarantor Cover Offset ({activeCountry.currencySymbol})
+                    </Label>
+                    <Input
+                      id="rule-guarantor-cover"
+                      type="number"
+                      min={0}
+                      value={draftRule.externalGuarantorCoverNaira}
+                      onChange={(e) =>
+                        setDraftRule((r) => ({
+                          ...r,
+                          externalGuarantorCoverNaira: Number(e.target.value),
+                        }))
+                      }
+                      className="mt-1 h-9 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
+                  <p className="font-semibold text-foreground">
+                    2. Encumbrance Deductions &amp; Collateral Ratio
+                  </p>
+                  <div className="flex flex-wrap gap-4">
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={draftRule.deductActiveLoan}
+                        onChange={(e) =>
+                          setDraftRule((r) => ({
+                            ...r,
+                            deductActiveLoan: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 rounded border-input accent-primary"
+                      />
+                      <span>Deduct Active Loan Exposure</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={draftRule.deductGuaranteedFunds}
+                        onChange={(e) =>
+                          setDraftRule((r) => ({
+                            ...r,
+                            deductGuaranteedFunds: e.target.checked,
+                          }))
+                        }
+                        className="h-4 w-4 rounded border-input accent-primary"
+                      />
+                      <span>Deduct Guaranteed Funds</span>
+                    </label>
+                  </div>
+
+                  <div className="pt-1">
+                    <Label className="mb-1 block text-xs font-semibold">
+                      Collateral Lock Ratio
+                    </Label>
+                    <Select
+                      value={String(draftRule.ratioLimit)}
+                      onValueChange={(val) =>
+                        setDraftRule((r) => ({
+                          ...r,
+                          ratioLimit: Number(val),
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label="Collateral Lock Ratio"
+                        className="h-9 text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">
+                          1:1 Standard Lock (100% Backing)
+                        </SelectItem>
+                        <SelectItem value="1.5">
+                          1.5:1 Flexible (Loan up to 150% of Pool)
+                        </SelectItem>
+                        <SelectItem value="2">
+                          2:1 Flexible (Loan up to 200% of Pool)
+                        </SelectItem>
+                        <SelectItem value="0">
+                          No Ratio Lock (Net Surplus Only)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {(() => {
+                  const preview = computeMemberWithdrawableSavings({
+                    ...activeMember,
+                    withdrawalRule: draftRule,
+                  });
+                  return (
+                    <div className="flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 p-3">
+                      <span className="font-semibold text-foreground">
+                        Preview Available Withdrawable Balance
+                      </span>
+                      <span className="font-mono text-sm font-bold tabular-nums text-primary">
+                        {formatCurrency(
+                          preview.availableWithdrawableNaira,
+                          activeCountry.currencySymbol,
+                          0,
+                        )}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setRuleModalOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit">Save Rule for Member</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         )}
       </div>
     </RequirePermission>

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { FileText, UploadCloud } from 'lucide-react';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -78,14 +79,13 @@ export function DynamicFieldRenderer({
             )}
 
             {field.type === 'date' && (
-              <Input
+              <DatePicker
                 id={inputId}
-                type="date"
                 disabled={disabled}
-                className="font-tabular"
+                placeholder={field.placeholder ?? 'Select date'}
                 value={typeof val === 'string' ? val : ''}
                 aria-invalid={Boolean(errorMsg)}
-                onChange={(e) => onChange(field.key, e.target.value)}
+                onChange={(iso) => onChange(field.key, iso)}
               />
             )}
 

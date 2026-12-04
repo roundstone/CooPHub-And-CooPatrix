@@ -22,6 +22,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -33,7 +34,10 @@ import {
 } from '@/components/ui/select';
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   deriveCooperativeGovernanceMeta,
   useKadunaDemoStore,
@@ -135,8 +139,22 @@ const INITIAL_ALERTS: AlertDeliveryLog[] = [
 ];
 
 export function GovernanceDashboardScreen() {
-  const { activeCountry } = useContextScopeStore();
-  const { cooperatives, accountSubmissions } = useKadunaDemoStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
+  const { cooperatives: allCooperatives, accountSubmissions: allSubmissions } =
+    useKadunaDemoStore();
+
+  const cooperatives = React.useMemo(
+    () =>
+      allCooperatives.filter((c) =>
+        matchesContextScope(c.stateId, activeCountry.id, activeStateId),
+      ),
+    [allCooperatives, activeCountry.id, activeStateId],
+  );
+
+  const accountSubmissions = React.useMemo(() => {
+    const ids = new Set(cooperatives.map((c) => c.id));
+    return allSubmissions.filter((s) => ids.has(s.cooperativeId));
+  }, [allSubmissions, cooperatives]);
 
   const [activeTab, setActiveTab] = React.useState<GovernanceTab>('overview');
 
@@ -312,11 +330,18 @@ export function GovernanceDashboardScreen() {
           statusLabel={`${infractions.length} Flagged · ${broadcastLogs.length} Broadcasts`}
           statusTone={infractions.length > 0 ? 'warning' : 'success'}
           actions={
-            <Button asChild variant="outline" size="sm">
-              <Link href="/coophub/account-submission/settings">
-                TAT Escalation &amp; Reports
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coophub/governance/executive-tenure">
+                  Executive Officers Tenure
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/coophub/account-submission/settings">
+                  TAT Escalation &amp; Reports
+                </Link>
+              </Button>
+            </div>
           }
         />
 
@@ -503,24 +528,22 @@ export function GovernanceDashboardScreen() {
                   <Label htmlFor="last-agm" className="text-xs font-semibold">
                     Last AGM Date
                   </Label>
-                  <Input
+                  <DatePicker
                     id="last-agm"
-                    type="date"
                     value={lastAgmDate}
-                    onChange={(e) => setLastAgmDate(e.target.value)}
-                    className="mt-1 h-9 font-mono text-xs"
+                    onChange={setLastAgmDate}
+                    className="mt-1 h-9"
                   />
                 </div>
                 <div>
                   <Label htmlFor="next-agm" className="text-xs font-semibold">
                     Next AGM Due Date
                   </Label>
-                  <Input
+                  <DatePicker
                     id="next-agm"
-                    type="date"
                     value={nextAgmDueDate}
-                    onChange={(e) => setNextAgmDueDate(e.target.value)}
-                    className="mt-1 h-9 font-mono text-xs"
+                    onChange={setNextAgmDueDate}
+                    className="mt-1 h-9"
                   />
                 </div>
                 <div>
@@ -530,12 +553,11 @@ export function GovernanceDashboardScreen() {
                   >
                     Executive Tenure End Date
                   </Label>
-                  <Input
+                  <DatePicker
                     id="tenure-expiry"
-                    type="date"
                     value={tenureExpiryDate}
-                    onChange={(e) => setTenureExpiryDate(e.target.value)}
-                    className="mt-1 h-9 font-mono text-xs"
+                    onChange={setTenureExpiryDate}
+                    className="mt-1 h-9"
                   />
                 </div>
               </div>

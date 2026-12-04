@@ -43,8 +43,15 @@ export function PageHeader({
     activeCooperativeHierarchy,
   } = useContextScopeStore();
 
-  const stateUnit = SEED_STATES_OR_REGIONS.find((s) => s.id === activeStateId);
-  const lgaUnit = SEED_AREA_OFFICES.find((l) => l.id === activeLgaId);
+  const stateUnit = SEED_STATES_OR_REGIONS.find(
+    (s) => s.id === activeStateId && s.countryId === activeCountry.id,
+  );
+  const lgaUnit = SEED_AREA_OFFICES.find(
+    (l) =>
+      l.id === activeLgaId &&
+      l.countryId === activeCountry.id &&
+      (!stateUnit || l.stateId === stateUnit.id),
+  );
 
   const jurisdictionOverline =
     activePlatform === 'coophub'

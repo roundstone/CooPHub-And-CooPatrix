@@ -17,11 +17,23 @@ import {
   Layers,
   Lock,
   Plus,
+  Receipt,
   RefreshCw,
+  Search,
   ShieldCheck,
   Unlock,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -39,14 +51,112 @@ import {
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   deriveCooperativeGovernanceMeta,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
 
-type DisbursementTab = 'funds' | 'eligibility' | 'escrow' | 'on-lending';
+type DisbursementTab =
+  | 'funds'
+  | 'eligibility'
+  | 'escrow'
+  | 'repayments'
+  | 'on-lending';
+
+type RepaymentStatus = 'Pending' | 'Part Payment' | 'Overdue' | 'Fully Repaid';
+
+interface LoanRepaymentObligation {
+  id: string;
+  controlNumber: string;
+  programTitle: string;
+  cooperativeName: string;
+  fundingType: 'Loan' | 'Grant';
+  issuedAmount: number;
+  repaidAmount: number;
+  dueDate: string;
+  lastPaymentDate?: string;
+  lastPaymentChannel?: string;
+}
+
+const INITIAL_REPAYMENT_OBLIGATIONS: LoanRepaymentObligation[] = [
+  {
+    id: 'REP-01',
+    controlNumber: 'FND-NG-KD-2026-001',
+    programTitle: 'Kaduna Dry-Season Irrigation & Agro-Inputs Revolving Fund',
+    cooperativeName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    fundingType: 'Loan',
+    issuedAmount: 10000000,
+    repaidAmount: 4000000,
+    dueDate: '2027-03-31',
+    lastPaymentDate: '2026-11-18',
+    lastPaymentChannel: 'CooPay Online Instant Transfer',
+  },
+  {
+    id: 'REP-02',
+    controlNumber: 'FND-NG-KD-2025-014',
+    programTitle: 'Northern Grain Aggregation Revolving Credit',
+    cooperativeName: 'Kafanchan Ginger & Maize Farmers Cooperative Union',
+    fundingType: 'Loan',
+    issuedAmount: 15000000,
+    repaidAmount: 5000000,
+    dueDate: '2026-10-15',
+    lastPaymentDate: '2026-09-20',
+    lastPaymentChannel: 'Bank Branch Teller Upload',
+  },
+  {
+    id: 'REP-03',
+    controlNumber: 'FND-NG-KD-2026-009',
+    programTitle: 'Kaduna Dry-Season Irrigation & Agro-Inputs Revolving Fund',
+    cooperativeName: 'Sabon Gari Women Agro-Processing Cooperative',
+    fundingType: 'Loan',
+    issuedAmount: 8000000,
+    repaidAmount: 0,
+    dueDate: '2027-06-30',
+  },
+  {
+    id: 'REP-04',
+    controlNumber: 'FND-NG-KD-2025-007',
+    programTitle: 'Smallholder Livestock Feed Revolving Loan',
+    cooperativeName: 'Chikun Dairy & Pastoralists Cooperative Society',
+    fundingType: 'Loan',
+    issuedAmount: 6000000,
+    repaidAmount: 6000000,
+    dueDate: '2026-11-30',
+    lastPaymentDate: '2026-11-24',
+    lastPaymentChannel: 'Cooperative Wallet Debit',
+  },
+];
+
+function computeObligationMetrics(ob: LoanRepaymentObligation): {
+  outstandingBalance: number;
+  daysOverdue: number;
+  status: RepaymentStatus;
+} {
+  const outstandingBalance = Math.max(0, ob.issuedAmount - ob.repaidAmount);
+  const due = new Date(`${ob.dueDate}T00:00:00Z`);
+  const now = new Date();
+  const todayUtc = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  const daysOverdue =
+    outstandingBalance > 0 && !Number.isNaN(due.getTime()) && due.getTime() < todayUtc
+      ? Math.round((todayUtc - due.getTime()) / 86_400_000)
+      : 0;
+
+  let status: RepaymentStatus = 'Pending';
+  if (outstandingBalance === 0) status = 'Fully Repaid';
+  else if (daysOverdue > 0) status = 'Overdue';
+  else if (ob.repaidAmount > 0) status = 'Part Payment';
+
+  return { outstandingBalance, daysOverdue, status };
+}
 
 type InterventionModel = 'Revolving Intervention Grant' | 'Direct Non-Repayable Grant';
 
@@ -140,8 +250,16 @@ export function CoopayDisbursementsScreen() {
   const { hasPermission } = usePermissions();
   const canManageFunds = hasPermission('coopay.disbursements.manage');
   const canReleaseEscrow = hasPermission('coopay.escrow.release');
-  const { activeCountry } = useContextScopeStore();
-  const { cooperatives, loans } = useKadunaDemoStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
+  const { cooperatives: allCooperatives, loans } = useKadunaDemoStore();
+
+  const cooperatives = React.useMemo(
+    () =>
+      allCooperatives.filter((c) =>
+        matchesContextScope(c.stateId, activeCountry.id, activeStateId),
+      ),
+    [allCooperatives, activeCountry.id, activeStateId],
+  );
 
   const [activeTab, setActiveTab] = React.useState<DisbursementTab>('funds');
   const [programs, setPrograms] =
@@ -154,6 +272,112 @@ export function CoopayDisbursementsScreen() {
   const [pendingEscrowTrancheId, setPendingEscrowTrancheId] = React.useState<
     string | null
   >(null);
+
+  // Loan Repayments & Recovery State (CP-19..21)
+  const [obligations, setObligations] = React.useState<
+    LoanRepaymentObligation[]
+  >(INITIAL_REPAYMENT_OBLIGATIONS);
+  const [repaymentSearch, setRepaymentSearch] = React.useState('');
+  const [repaymentStatusFilter, setRepaymentStatusFilter] =
+    React.useState('ALL');
+  const [repayingObligationId, setRepayingObligationId] = React.useState<
+    string | null
+  >(null);
+  const [repaymentAmountInput, setRepaymentAmountInput] =
+    React.useState<number>(0);
+  const [repaymentChannelInput, setRepaymentChannelInput] = React.useState(
+    'CooPay Online Instant Transfer',
+  );
+  const [repaymentDateInput, setRepaymentDateInput] = React.useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+
+  const obligationRows = React.useMemo(
+    () =>
+      obligations.map((ob) => ({
+        ...ob,
+        ...computeObligationMetrics(ob),
+      })),
+    [obligations],
+  );
+
+  const filteredObligations = React.useMemo(() => {
+    const q = repaymentSearch.trim().toLowerCase();
+    return obligationRows.filter((row) => {
+      if (
+        repaymentStatusFilter !== 'ALL' &&
+        row.status !== repaymentStatusFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.controlNumber.toLowerCase().includes(q) ||
+        row.cooperativeName.toLowerCase().includes(q) ||
+        row.programTitle.toLowerCase().includes(q)
+      );
+    });
+  }, [obligationRows, repaymentSearch, repaymentStatusFilter]);
+
+  const totalLoansIssued = obligationRows.reduce(
+    (sum, r) => sum + r.issuedAmount,
+    0,
+  );
+  const totalLoansRepaid = obligationRows.reduce(
+    (sum, r) => sum + r.repaidAmount,
+    0,
+  );
+  const totalLoansOutstanding = obligationRows.reduce(
+    (sum, r) => sum + r.outstandingBalance,
+    0,
+  );
+  const owingCount = obligationRows.filter(
+    (r) => r.outstandingBalance > 0,
+  ).length;
+  const partPaymentCount = obligationRows.filter(
+    (r) => r.status === 'Part Payment',
+  ).length;
+  const overdueCount = obligationRows.filter(
+    (r) => r.status === 'Overdue',
+  ).length;
+
+  const activeRepayingObligation = obligationRows.find(
+    (o) => o.id === repayingObligationId,
+  );
+
+  const openRepayDialog = (row: (typeof obligationRows)[number]) => {
+    setRepayingObligationId(row.id);
+    setRepaymentAmountInput(row.outstandingBalance);
+  };
+
+  const handleRecordRepayment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRepayingObligation) return;
+    const amt = Number(repaymentAmountInput) || 0;
+    if (amt <= 0) {
+      toast.error('Enter a repayment amount greater than zero.');
+      return;
+    }
+    const applied = Math.min(amt, activeRepayingObligation.outstandingBalance);
+    const isFull = applied >= activeRepayingObligation.outstandingBalance;
+
+    setObligations((prev) =>
+      prev.map((ob) =>
+        ob.id === activeRepayingObligation.id
+          ? {
+              ...ob,
+              repaidAmount: ob.repaidAmount + applied,
+              lastPaymentDate: repaymentDateInput,
+              lastPaymentChannel: repaymentChannelInput,
+            }
+          : ob,
+      ),
+    );
+    toast.success(
+      `${isFull ? 'Full repayment' : 'Part payment'} of ${formatCurrency(applied, activeCountry.currencySymbol, 0)} recorded for ${activeRepayingObligation.cooperativeName}.`,
+    );
+    setRepayingObligationId(null);
+  };
 
   // New Fund Form
   const [newTitle, setNewTitle] = React.useState('');
@@ -289,6 +513,10 @@ export function CoopayDisbursementsScreen() {
               { id: 'funds' as const, label: 'Revolving & Direct Grants' },
               { id: 'eligibility' as const, label: 'Rating & Eligibility Engine' },
               { id: 'escrow' as const, label: 'Phased Escrow Tranches' },
+              {
+                id: 'repayments' as const,
+                label: 'Loan Repayments & Recovery',
+              },
               {
                 id: 'on-lending' as const,
                 label: 'CooPHuB → Coopatrix On-Lending Rollup',
@@ -539,7 +767,190 @@ export function CoopayDisbursementsScreen() {
               </div>
             )}
 
-            {/* TAB 4: COOPHUB -> COOPATRIX ON-LENDING ROLLUP */}
+            {/* TAB 4: LOAN REPAYMENTS & RECOVERY (CP-19..CP-21) */}
+            {activeTab === 'repayments' && (
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
+                    <span className="text-[11px] text-muted-foreground">
+                      Total Loans Issued Out
+                    </span>
+                    <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
+                      {formatCurrency(
+                        totalLoansIssued,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
+                    <span className="text-[11px] text-muted-foreground">
+                      Total Repaid to Date
+                    </span>
+                    <p className="mt-1 font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                      {formatCurrency(
+                        totalLoansRepaid,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
+                    <span className="text-[11px] text-muted-foreground">
+                      Total Outstanding Balance
+                    </span>
+                    <p className="mt-1 font-mono text-lg font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                      {formatCurrency(
+                        totalLoansOutstanding,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
+                    <span className="text-[11px] text-muted-foreground">
+                      Delinquency &amp; Owing Breakdown
+                    </span>
+                    <p className="mt-1 font-mono text-sm font-bold tabular-nums text-foreground">
+                      {owingCount} Owing · {partPaymentCount} Part Payment ·{' '}
+                      <span className="text-destructive">
+                        {overdueCount} Overdue
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      aria-label="Search loan repayments"
+                      placeholder="Search by control number, cooperative, or fund..."
+                      value={repaymentSearch}
+                      onChange={(e) => setRepaymentSearch(e.target.value)}
+                      className="h-9 ps-9 text-xs"
+                    />
+                  </div>
+                  <Select
+                    value={repaymentStatusFilter}
+                    onValueChange={setRepaymentStatusFilter}
+                  >
+                    <SelectTrigger
+                      aria-label="Filter by repayment status"
+                      className="h-9 w-[180px] text-xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All Repayment Statuses</SelectItem>
+                      <SelectItem value="Pending">Pending</SelectItem>
+                      <SelectItem value="Part Payment">Part Payment</SelectItem>
+                      <SelectItem value="Overdue">Overdue</SelectItem>
+                      <SelectItem value="Fully Repaid">Fully Repaid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-border">
+                  <table className="w-full text-start text-xs">
+                    <thead className="border-b border-border bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3 text-start">
+                          Control No. &amp; Fund
+                        </th>
+                        <th className="px-4 py-3 text-start">Cooperative</th>
+                        <th className="px-4 py-3 text-end">Issued Out</th>
+                        <th className="px-4 py-3 text-end">Repaid</th>
+                        <th className="px-4 py-3 text-end">Outstanding</th>
+                        <th className="px-4 py-3 text-start">Due Date</th>
+                        <th className="px-4 py-3 text-start">Status</th>
+                        <th className="px-4 py-3 text-end">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70">
+                      {filteredObligations.map((row) => (
+                        <tr
+                          key={row.id}
+                          className="transition-colors hover:bg-muted/20"
+                        >
+                          <td className="px-4 py-3">
+                            <p className="font-mono font-bold text-primary">
+                              {row.controlNumber}
+                            </p>
+                            <p className="max-w-[210px] truncate text-[11px] text-muted-foreground">
+                              {row.programTitle}
+                            </p>
+                          </td>
+                          <td className="px-4 py-3 font-medium text-foreground">
+                            {row.cooperativeName}
+                          </td>
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
+                            {formatCurrency(
+                              row.issuedAmount,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-end font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                            {formatCurrency(
+                              row.repaidAmount,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
+                            {formatCurrency(
+                              row.outstandingBalance,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </td>
+                          <td className="px-4 py-3 font-mono tabular-nums">
+                            <p>{row.dueDate}</p>
+                            {row.daysOverdue > 0 && (
+                              <p className="text-[11px] font-semibold text-destructive">
+                                {row.daysOverdue}d overdue
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {row.status === 'Fully Repaid' ? (
+                              <Badge variant="success">Fully Repaid</Badge>
+                            ) : row.status === 'Overdue' ? (
+                              <Badge variant="danger">Overdue</Badge>
+                            ) : row.status === 'Part Payment' ? (
+                              <Badge variant="warning">Part Payment</Badge>
+                            ) : (
+                              <Badge variant="info">Pending</Badge>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-end">
+                            {row.outstandingBalance > 0 ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-[11px]"
+                                onClick={() => openRepayDialog(row)}
+                              >
+                                <Receipt className="me-1 h-3 w-3" />
+                                Record Repayment
+                              </Button>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">
+                                Settled
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 5: COOPHUB -> COOPATRIX ON-LENDING ROLLUP */}
             {activeTab === 'on-lending' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -611,6 +1022,156 @@ export function CoopayDisbursementsScreen() {
           actionLabel="Verify OTP & Release Escrow Tranche"
           onAuthorised={handleReleaseTranche}
         />
+
+        <Dialog
+          open={Boolean(activeRepayingObligation)}
+          onOpenChange={(open) => {
+            if (!open) setRepayingObligationId(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Record Loan Repayment (Full or Part Payment)</DialogTitle>
+              <DialogDescription>
+                {activeRepayingObligation
+                  ? `${activeRepayingObligation.cooperativeName} · ${activeRepayingObligation.controlNumber}`
+                  : ''}
+              </DialogDescription>
+            </DialogHeader>
+            {activeRepayingObligation && (
+              <form onSubmit={handleRecordRepayment} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-muted/30 p-3 text-xs">
+                  <div>
+                    <span className="text-muted-foreground">Issued Out</span>
+                    <p className="font-mono font-bold tabular-nums">
+                      {formatCurrency(
+                        activeRepayingObligation.issuedAmount,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">
+                      Outstanding Balance
+                    </span>
+                    <p className="font-mono font-bold tabular-nums text-amber-700 dark:text-amber-400">
+                      {formatCurrency(
+                        activeRepayingObligation.outstandingBalance,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <Label
+                      htmlFor="repayment-amount"
+                      className="text-xs font-semibold"
+                    >
+                      Repayment Amount ({activeCountry.currencySymbol}) *
+                    </Label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRepaymentAmountInput(
+                            Math.round(
+                              activeRepayingObligation.outstandingBalance / 2,
+                            ),
+                          )
+                        }
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        50% Part Payment
+                      </button>
+                      <span className="text-muted-foreground">·</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRepaymentAmountInput(
+                            activeRepayingObligation.outstandingBalance,
+                          )
+                        }
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Full Balance
+                      </button>
+                    </div>
+                  </div>
+                  <Input
+                    id="repayment-amount"
+                    type="number"
+                    min={1}
+                    value={repaymentAmountInput}
+                    onChange={(e) =>
+                      setRepaymentAmountInput(Number(e.target.value))
+                    }
+                    className="h-10 font-mono text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label className="mb-1.5 block text-xs font-semibold">
+                      Payment Channel
+                    </Label>
+                    <Select
+                      value={repaymentChannelInput}
+                      onValueChange={setRepaymentChannelInput}
+                    >
+                      <SelectTrigger
+                        aria-label="Repayment channel"
+                        className="h-10 text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CooPay Online Instant Transfer">
+                          CooPay Online Instant Transfer
+                        </SelectItem>
+                        <SelectItem value="Cooperative Wallet Debit">
+                          Cooperative Wallet Debit
+                        </SelectItem>
+                        <SelectItem value="Bank Branch Teller Upload">
+                          Bank Branch Teller Upload
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label
+                      htmlFor="repayment-date"
+                      className="mb-1.5 block text-xs font-semibold"
+                    >
+                      Payment Date
+                    </Label>
+                    <DatePicker
+                      id="repayment-date"
+                      value={repaymentDateInput}
+                      onChange={setRepaymentDateInput}
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setRepayingObligationId(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit">Post Repayment</Button>
+                </DialogFooter>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </RequirePermission>
   );

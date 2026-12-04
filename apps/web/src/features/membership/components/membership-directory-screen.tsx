@@ -22,6 +22,7 @@ import {
   Search,
   ShieldCheck,
   Target,
+  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -46,15 +47,15 @@ import {
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  SEED_LEVEL3_UNITS,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type KadunaCooperativeMember,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import {
-  INITIAL_AREA_OFFICES_AND_LGAS,
-  INITIAL_WARDS,
-} from '@/features/shared-admin/mocks/reference-config.mock';
 import type { DuplicateMatchCandidate } from '@/types';
 import { toast } from 'sonner';
 
@@ -64,7 +65,8 @@ export function MembershipDirectoryScreen() {
     'membership.manage',
     'membership.teller',
   ]);
-  const { activeCountry, activeCooperativeName } = useContextScopeStore();
+  const { activeCountry, activeStateId, activeCooperativeName } =
+    useContextScopeStore();
   const {
     cooperatives,
     goldenCooperativeId,
@@ -112,13 +114,44 @@ export function MembershipDirectoryScreen() {
     'Dry-Season Solar Drip Irrigation Target Savings',
   );
   const [targetGoalAmount, setTargetGoalAmount] = React.useState<number>(450000);
-  const [nextOfKinName, setNextOfKinName] = React.useState(
-    'Alhaji Suleiman Musa',
-  );
-  const [nextOfKinRelationship, setNextOfKinRelationship] =
-    React.useState('Spouse');
-  const [nextOfKinPhone, setNextOfKinPhone] =
-    React.useState('+234 803 719 5502');
+  const [nextOfKinList, setNextOfKinList] = React.useState<
+    Array<{ id: string; fullName: string; relationship: string; phone: string }>
+  >([
+    {
+      id: 'NOK-1',
+      fullName: 'Alhaji Suleiman Musa',
+      relationship: 'Spouse',
+      phone: '+234 803 719 5502',
+    },
+  ]);
+
+  const handleAddNextOfKin = () => {
+    setNextOfKinList((prev) => [
+      ...prev,
+      {
+        id: `NOK-${Date.now()}-${prev.length + 1}`,
+        fullName: '',
+        relationship: '',
+        phone: '',
+      },
+    ]);
+  };
+
+  const handleUpdateNextOfKin = (
+    id: string,
+    field: 'fullName' | 'relationship' | 'phone',
+    value: string,
+  ) => {
+    setNextOfKinList((prev) =>
+      prev.map((nok) => (nok.id === id ? { ...nok, [field]: value } : nok)),
+    );
+  };
+
+  const handleRemoveNextOfKin = (id: string) => {
+    setNextOfKinList((prev) =>
+      prev.length > 1 ? prev.filter((nok) => nok.id !== id) : prev,
+    );
+  };
 
   const computedShareCapitalNaira =
     sharesCount * coopatrixSetup.ordinaryShareParValueNaira;
@@ -127,16 +160,32 @@ export function MembershipDirectoryScreen() {
 
   const kadunaLgas = React.useMemo(
     () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
-        (n) => n.countryId === 'NG' && n.stateId === 'NG-KD',
+      SEED_AREA_OFFICES.filter(
+        (n) =>
+          n.countryId === activeCountry.id &&
+          (!activeStateId ||
+            activeStateId === 'ALL' ||
+            n.stateId === activeStateId),
       ),
-    [],
+    [activeCountry.id, activeStateId],
   );
 
   const kadunaWards = React.useMemo(() => {
     const selectedLga = kadunaLgas.find((l) => l.name === lgaName);
-    if (!selectedLga) return INITIAL_WARDS.slice(0, 6);
-    return INITIAL_WARDS.filter((w) => w.lgaId === selectedLga.id);
+    if (!selectedLga) return SEED_LEVEL3_UNITS.slice(0, 6);
+    return SEED_LEVEL3_UNITS.filter((w) => w.level2Id === selectedLga.id);
+  }, [kadunaLgas, lgaName]);
+
+  React.useEffect(() => {
+    if (kadunaLgas.length === 0) return;
+    if (!kadunaLgas.some((l) => l.name === lgaName)) {
+      const nextLga = kadunaLgas[0];
+      setLgaName(nextLga.name);
+      const firstLevel3 = SEED_LEVEL3_UNITS.find(
+        (w) => w.level2Id === nextLga.id,
+      );
+      if (firstLevel3) setWardName(firstLevel3.name);
+    }
   }, [kadunaLgas, lgaName]);
 
   const duplicateCandidates = React.useMemo<DuplicateMatchCandidate[]>(() => {
@@ -259,9 +308,10 @@ export function MembershipDirectoryScreen() {
       shareCapitalNaira: computedShareCapitalNaira,
       targetSavingsGoalName: targetGoalName,
       targetSavingsGoalAmountNaira: Number(targetGoalAmount),
-      nextOfKinName,
-      nextOfKinRelationship,
-      nextOfKinPhone,
+      nextOfKinName: nextOfKinList[0]?.fullName || 'Not Specified',
+      nextOfKinRelationship: nextOfKinList[0]?.relationship || 'Next of Kin',
+      nextOfKinPhone: nextOfKinList[0]?.phone || '',
+      nextOfKinList: nextOfKinList.filter((n) => n.fullName.trim().length > 0),
     });
 
     setSelectedMemberId(created.id);
@@ -520,7 +570,7 @@ export function MembershipDirectoryScreen() {
                   onValueChange={(val) => setLgaName(val)}
                 >
                   <SelectTrigger
-                    aria-label="Member Local Government Area"
+                    aria-label={activeCountry.addressLabels.level2}
                     className="h-9 bg-card text-xs"
                   >
                     <SelectValue />
@@ -544,7 +594,7 @@ export function MembershipDirectoryScreen() {
                   onValueChange={(val) => setWardName(val)}
                 >
                   <SelectTrigger
-                    aria-label="Member Ward"
+                    aria-label={activeCountry.addressLabels.level3}
                     className="h-9 bg-card text-xs"
                   >
                     <SelectValue />
@@ -580,38 +630,6 @@ export function MembershipDirectoryScreen() {
 
               <div>
                 <label
-                  htmlFor="member-nok-name"
-                  className="mb-1 block text-xs font-semibold text-foreground"
-                >
-                  Next of Kin Full Name *
-                </label>
-                <Input
-                  id="member-nok-name"
-                  value={nextOfKinName}
-                  onChange={(e) => setNextOfKinName(e.target.value)}
-                  className="h-9 bg-card text-xs"
-                  required
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="member-nok-rel"
-                  className="mb-1 block text-xs font-semibold text-foreground"
-                >
-                  Next of Kin Relationship *
-                </label>
-                <Input
-                  id="member-nok-rel"
-                  value={nextOfKinRelationship}
-                  onChange={(e) => setNextOfKinRelationship(e.target.value)}
-                  className="h-9 bg-card text-xs"
-                  required
-                />
-              </div>
-
-              <div>
-                <label
                   htmlFor="member-target-goal"
                   className="mb-1 block text-xs font-semibold text-foreground"
                 >
@@ -623,6 +641,114 @@ export function MembershipDirectoryScreen() {
                   onChange={(e) => setTargetGoalName(e.target.value)}
                   className="h-9 bg-card text-xs"
                 />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Next of Kin / Nominees ({nextOfKinList.length})
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Add one or more Next of Kin contacts for member benefits and succession.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddNextOfKin}
+                  className="h-8 text-xs"
+                >
+                  <Plus className="me-1 h-3.5 w-3.5" />
+                  Add Next of Kin
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                {nextOfKinList.map((nok, index) => (
+                  <div
+                    key={nok.id}
+                    className="grid grid-cols-1 gap-3 rounded-lg border border-border/70 bg-card p-3 sm:grid-cols-12 sm:items-end"
+                  >
+                    <div className="sm:col-span-4">
+                      <label
+                        htmlFor={`member-nok-name-${index}`}
+                        className="mb-1 block text-[11px] font-semibold text-foreground"
+                      >
+                        Next of Kin #{index + 1} Full Name *
+                      </label>
+                      <Input
+                        id={`member-nok-name-${index}`}
+                        value={nok.fullName}
+                        onChange={(e) =>
+                          handleUpdateNextOfKin(
+                            nok.id,
+                            'fullName',
+                            e.target.value,
+                          )
+                        }
+                        placeholder="Full name"
+                        className="h-9 bg-card text-xs"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <label
+                        htmlFor={`member-nok-rel-${index}`}
+                        className="mb-1 block text-[11px] font-semibold text-foreground"
+                      >
+                        Relationship *
+                      </label>
+                      <Input
+                        id={`member-nok-rel-${index}`}
+                        value={nok.relationship}
+                        onChange={(e) =>
+                          handleUpdateNextOfKin(
+                            nok.id,
+                            'relationship',
+                            e.target.value,
+                          )
+                        }
+                        placeholder="e.g. Spouse, Child"
+                        className="h-9 bg-card text-xs"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label
+                        htmlFor={`member-nok-phone-${index}`}
+                        className="mb-1 block text-[11px] font-semibold text-foreground"
+                      >
+                        Mobile Phone *
+                      </label>
+                      <Input
+                        id={`member-nok-phone-${index}`}
+                        value={nok.phone}
+                        onChange={(e) =>
+                          handleUpdateNextOfKin(nok.id, 'phone', e.target.value)
+                        }
+                        placeholder="+234 ..."
+                        className="h-9 bg-card font-mono text-xs"
+                        required
+                      />
+                    </div>
+                    <div className="sm:col-span-1 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Remove Next of Kin #${index + 1}`}
+                        disabled={nextOfKinList.length <= 1}
+                        onClick={() => handleRemoveNextOfKin(nok.id)}
+                        className="h-9 w-9 text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -1128,13 +1254,30 @@ export function MembershipDirectoryScreen() {
                       <span className="text-[11px] text-muted-foreground">
                         Registered Next of Kin
                       </span>
-                      <p className="mt-0.5 font-semibold text-foreground">
-                        {selectedMember.nextOfKinName} (
-                        {selectedMember.nextOfKinRelationship})
-                      </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {selectedMember.nextOfKinPhone}
-                      </p>
+                      <div className="mt-1 space-y-1.5">
+                        {(selectedMember.nextOfKinList &&
+                        selectedMember.nextOfKinList.length > 0
+                          ? selectedMember.nextOfKinList
+                          : [
+                              {
+                                id: 'primary-nok',
+                                fullName: selectedMember.nextOfKinName,
+                                relationship:
+                                  selectedMember.nextOfKinRelationship,
+                                phone: selectedMember.nextOfKinPhone,
+                              },
+                            ]
+                        ).map((nok) => (
+                          <div key={nok.id}>
+                            <p className="font-semibold text-foreground">
+                              {nok.fullName} ({nok.relationship})
+                            </p>
+                            <p className="font-mono text-[11px] text-muted-foreground">
+                              {nok.phone}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
 

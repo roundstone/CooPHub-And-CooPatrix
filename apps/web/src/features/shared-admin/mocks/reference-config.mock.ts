@@ -368,6 +368,45 @@ export const INITIAL_COUNTRY_RECORDS: CountryRecord[] = [
     },
     status: 'ACTIVE',
   },
+  {
+    id: 'LS',
+    isoCode: 'LS',
+    name: 'Lesotho',
+    isIcaAfricaMember: true,
+    regionBloc: 'Southern Africa (SADC)',
+    registrationUnitsCount: 10,
+    currencyCode: 'LSL',
+    currencySymbol: 'L',
+    addressLabels: { level1: 'District', level2: 'Constituency', level3: 'Community Council' },
+    defaultThresholds: {
+      minFoundingMembersPrimary: 10,
+      minFoundingMembersUnion: 3,
+      minFoundingMembersFederation: 3,
+      minFoundingMembersConfederation: 2,
+      minPreRegistrationMeetings: 2,
+      supervisionPeriodMonths: 6,
+      annualAccountTurnaroundDays: 21,
+    },
+    measurementUnits: {
+      countableUnits: ['Units / Pieces', 'Bales (Wool/Mohair)', 'Bags'],
+      nonLiquidWeightUnits: ['Kg', 'Tonnes'],
+      liquidVolumeUnits: ['Litre', 'Millilitre'],
+      lengthAndSpaceUnits: ['Metres', 'Hectares'],
+    },
+    membershipKycRequirements: [
+      { id: 'req-1', label: '1. Completed Membership Application Form', isUniversal: true, isCompulsory: true },
+      { id: 'req-6', label: '6. Minimum Shares Subscription & Entrance Fee Payment', isUniversal: true, isCompulsory: true },
+      { id: 'req-ls-nid', label: 'Lesotho National Identity Card', isUniversal: false, isCompulsory: true },
+    ],
+    introQuestionnaireText: {
+      backgroundAndRationale:
+        'Department of Co-operatives Lesotho Digital Registry for SACCOs and Wool & Mohair Cooperatives.',
+      projectObjectives:
+        'Digitize registration, certification, and annual statutory compliance across all 10 districts.',
+      platformUrl: 'https://ls.coophub.africa',
+    },
+    status: 'ACTIVE',
+  },
 ];
 
 export const INITIAL_STATES_OR_REGIONS: StateOrRegionUnit[] = [

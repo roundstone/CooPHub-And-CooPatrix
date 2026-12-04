@@ -42,17 +42,18 @@ import {
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type KadunaLevyInvoice,
   PAYMENT_REJECTION_REASONS,
   type PaymentRejectionCode,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import {
-  INITIAL_AREA_OFFICES_AND_LGAS,
-  INITIAL_BANKS_DIRECTORY,
-} from '@/features/shared-admin/mocks/reference-config.mock';
+import { INITIAL_BANKS_DIRECTORY } from '@/features/shared-admin/mocks/reference-config.mock';
 import type { SemanticStatusTone } from '@/types';
 import { toast } from 'sonner';
 
@@ -71,18 +72,14 @@ function getInvoiceTone(
   }
 }
 
-const FEE_SCHEDULE_AMOUNT: Record<KadunaLevyInvoice['feeCategory'], number> = {
-  'Cooperative Registration & Name Reservation Fee': 50000,
-  'Annual Regulatory Supervision & Audit Levy': 125000,
-  'Certificate Issuance & Seal Duty': 35000,
-  'Bye-Law Amendment & Filing Fee': 25000,
-};
-
 export function CoopayLeviesScreen() {
   const { hasPermission } = usePermissions();
   const canConfigureLevies = hasPermission('coopay.levies.configure');
   const canPayLevies = hasPermission('coopay.levies.pay');
   const canVerifyPayments = hasPermission('coopay.payments.verify');
+  const canManageCategories =
+    hasPermission('admin.configs.manage') ||
+    hasPermission('admin.roles.manage');
   const {
     activeCountry,
     activeStateId,
@@ -92,12 +89,18 @@ export function CoopayLeviesScreen() {
   const {
     cooperatives,
     levyInvoices,
+    statutoryFeeCategories,
     payLevyInvoice,
     createLevyInvoice,
     verifyTellerInvoice,
     rejectLevyInvoice,
     reuploadLevyEvidence,
   } = useKadunaDemoStore();
+
+  const activeFeeCategories = React.useMemo(
+    () => statutoryFeeCategories.filter((c) => c.isActive),
+    [statutoryFeeCategories],
+  );
 
   const [rejectReasonCode, setRejectReasonCode] =
     React.useState<PaymentRejectionCode>('R01');
@@ -141,7 +144,7 @@ export function CoopayLeviesScreen() {
 
   const lgasForState = React.useMemo(
     () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
+      SEED_AREA_OFFICES.filter(
         (n) =>
           n.countryId === activeCountry.id &&
           (!activeStateId ||
@@ -151,13 +154,26 @@ export function CoopayLeviesScreen() {
     [activeCountry.id, activeStateId],
   );
 
-  const nigerianBanks = React.useMemo(
-    () => INITIAL_BANKS_DIRECTORY.filter((b) => b.countryId === 'NG'),
-    [],
-  );
+  const nigerianBanks = React.useMemo(() => {
+    const byCountry = INITIAL_BANKS_DIRECTORY.filter(
+      (b) => b.countryId === activeCountry.id,
+    );
+    return byCountry.length > 0 ? byCountry : INITIAL_BANKS_DIRECTORY;
+  }, [activeCountry.id]);
 
   const filteredInvoices = React.useMemo(() => {
     return levyInvoices.filter((inv) => {
+      const coop = cooperatives.find((c) => c.id === inv.cooperativeId);
+      if (
+        coop &&
+        !matchesContextScope(
+          coop.stateId,
+          activeCountry.id,
+          activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+        )
+      ) {
+        return false;
+      }
       if (
         activeLgaId &&
         activeLgaId !== 'ALL' &&
@@ -183,23 +199,40 @@ export function CoopayLeviesScreen() {
     });
   }, [levyInvoices, activeLgaId, statusFilter, searchQuery]);
 
-  const selectedInvoice = React.useMemo(
+  const scopedCooperatives = React.useMemo(
     () =>
-      levyInvoices.find((i) => i.id === selectedInvoiceId) ||
-      filteredInvoices[0] ||
-      levyInvoices[0],
-    [levyInvoices, filteredInvoices, selectedInvoiceId],
+      cooperatives.filter((c) =>
+        matchesContextScope(
+          c.stateId,
+          activeCountry.id,
+          activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+        ),
+      ),
+    [cooperatives, activeCountry.id, activeStateId],
   );
 
-  const totalCollectedNaira = levyInvoices
+  const scopedInvoices = React.useMemo(() => {
+    const coopIds = new Set(scopedCooperatives.map((c) => c.id));
+    return levyInvoices.filter((inv) => coopIds.has(inv.cooperativeId));
+  }, [levyInvoices, scopedCooperatives]);
+
+  const selectedInvoice = React.useMemo(
+    () =>
+      scopedInvoices.find((i) => i.id === selectedInvoiceId) ||
+      filteredInvoices[0] ||
+      scopedInvoices[0],
+    [scopedInvoices, filteredInvoices, selectedInvoiceId],
+  );
+
+  const totalCollectedNaira = scopedInvoices
     .filter((i) => i.status === 'Paid & Verified')
     .reduce((sum, i) => sum + i.amountNaira, 0);
 
-  const pendingInvoicesNaira = levyInvoices
+  const pendingInvoicesNaira = scopedInvoices
     .filter((i) => i.status === 'Pending Payment')
     .reduce((sum, i) => sum + i.amountNaira, 0);
 
-  const tellerVerificationNaira = levyInvoices
+  const tellerVerificationNaira = scopedInvoices
     .filter((i) => i.status === 'Bank Teller Evidence Uploaded')
     .reduce((sum, i) => sum + i.amountNaira, 0);
 
@@ -338,7 +371,7 @@ export function CoopayLeviesScreen() {
       <PageHeader
         screenId="CP-01"
         title="CooPay Statutory Levies, Payments & Regulator Collections"
-        description="End-to-end statutory fee and annual supervision levy invoicing in Naira (₦), online instant payment or bank teller evidence upload, official receipts, and live regulator revenue reconciliation."
+        description={`End-to-end statutory fee and annual supervision levy invoicing in ${activeCountry.currencyCode} (${activeCountry.currencySymbol}), online instant payment or bank teller evidence upload, official receipts, and live regulator revenue reconciliation.`}
         statusLabel={`${formatCurrency(totalCollectedNaira, activeCountry.currencySymbol, 0)} Verified Revenue`}
         statusTone="success"
         actions={
@@ -404,7 +437,7 @@ export function CoopayLeviesScreen() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {cooperatives.map((c) => (
+                  {scopedCooperatives.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.name} ({c.lgaName})
                     </SelectItem>
@@ -414,15 +447,27 @@ export function CoopayLeviesScreen() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                Statutory Fee / Levy Category
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-foreground">
+                  Statutory Fee / Levy Category
+                </label>
+                {canManageCategories && (
+                  <Link
+                    href="/admin/configurable-values#statutory-fee-categories"
+                    className="text-[11px] font-semibold text-primary hover:underline"
+                  >
+                    Manage Categories
+                  </Link>
+                )}
+              </div>
               <Select
                 value={newInvoiceCategory}
                 onValueChange={(val) => {
-                  const cat = val as KadunaLevyInvoice['feeCategory'];
-                  setNewInvoiceCategory(cat);
-                  setNewInvoiceAmount(FEE_SCHEDULE_AMOUNT[cat] ?? 50000);
+                  const matched = activeFeeCategories.find(
+                    (c) => c.name === val,
+                  );
+                  setNewInvoiceCategory(val);
+                  setNewInvoiceAmount(matched?.defaultAmount ?? 50000);
                 }}
               >
                 <SelectTrigger
@@ -432,18 +477,11 @@ export function CoopayLeviesScreen() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Annual Regulatory Supervision & Audit Levy">
-                    Annual Regulatory Supervision & Audit Levy
-                  </SelectItem>
-                  <SelectItem value="Cooperative Registration & Name Reservation Fee">
-                    Cooperative Registration & Name Reservation Fee
-                  </SelectItem>
-                  <SelectItem value="Certificate Issuance & Seal Duty">
-                    Certificate Issuance & Seal Duty
-                  </SelectItem>
-                  <SelectItem value="Bye-Law Amendment & Filing Fee">
-                    Bye-Law Amendment & Filing Fee
-                  </SelectItem>
+                  {activeFeeCategories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.name}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -496,7 +534,7 @@ export function CoopayLeviesScreen() {
               )}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Across {levyInvoices.length} cooperative invoices
+              Across {scopedInvoices.length} cooperative invoices
             </p>
           </button>
 
@@ -521,7 +559,7 @@ export function CoopayLeviesScreen() {
             </p>
             <div className="mt-1.5">
               <StatusBadge
-                label={`${levyInvoices.filter((i) => i.status === 'Paid & Verified').length} Official Receipts Issued`}
+                label={`${scopedInvoices.filter((i) => i.status === 'Paid & Verified').length} Official Receipts Issued`}
                 tone="success"
               />
             </div>
@@ -548,7 +586,7 @@ export function CoopayLeviesScreen() {
             </p>
             <div className="mt-1.5">
               <StatusBadge
-                label={`${levyInvoices.filter((i) => i.status === 'Pending Payment').length} Open Invoices`}
+                label={`${scopedInvoices.filter((i) => i.status === 'Pending Payment').length} Open Invoices`}
                 tone="warning"
               />
             </div>
@@ -577,7 +615,7 @@ export function CoopayLeviesScreen() {
             </p>
             <div className="mt-1.5">
               <StatusBadge
-                label={`${levyInvoices.filter((i) => i.status === 'Bank Teller Evidence Uploaded').length} Pending Treasury Check`}
+                label={`${scopedInvoices.filter((i) => i.status === 'Bank Teller Evidence Uploaded').length} Pending Treasury Check`}
                 tone="info"
               />
             </div>
@@ -604,22 +642,28 @@ export function CoopayLeviesScreen() {
 
           <div className="lg:col-span-3">
             <Select
-              value={activeLgaId ?? 'ALL'}
+              value={
+                lgasForState.some((l) => l.id === activeLgaId)
+                  ? activeLgaId!
+                  : 'ALL'
+              }
               onValueChange={(val) =>
                 setGeographyScope({
                   stateId:
-                    !activeStateId || activeStateId === 'ALL'
-                      ? 'NG-KD'
-                      : activeStateId,
+                    activeStateId && activeStateId !== 'ALL'
+                      ? activeStateId
+                      : undefined,
                   lgaId: val,
                 })
               }
             >
               <SelectTrigger
-                aria-label="Filter by Local Government Area"
+                aria-label={`Filter by ${activeCountry.addressLabels.level2}`}
                 className="h-9 text-xs"
               >
-                <SelectValue placeholder="All LGAs" />
+                <SelectValue
+                  placeholder={`All ${activeCountry.addressLabels.level2}s`}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">

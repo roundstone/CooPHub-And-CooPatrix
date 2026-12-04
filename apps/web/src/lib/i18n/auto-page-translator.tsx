@@ -17,6 +17,10 @@ const customOverridesByLocale: Record<NonEnglishLocale, Map<string, string>> = {
   ha: new Map(),
   yo: new Map(),
   ig: new Map(),
+  st: new Map(),
+  tn: new Map(),
+  ak: new Map(),
+  rw: new Map(),
 };
 
 const listeners = new Set<() => void>();
@@ -40,7 +44,7 @@ export function registerLiveTranslationOverride(
  */
 const EXACT_PHRASE_DICTIONARY: Record<
   string,
-  Record<NonEnglishLocale, string>
+  Partial<Record<NonEnglishLocale, string>>
 > = {
   // Global Shell & Top Bar
   'CooPHuB Regulatory': {
@@ -239,7 +243,7 @@ const EXACT_PHRASE_DICTIONARY: Record<
  */
 const COMPOSITIONAL_VOCABULARY: Array<{
   en: string;
-  translations: Record<NonEnglishLocale, string>;
+  translations: Partial<Record<NonEnglishLocale, string>>;
 }> = [
   {
     en: 'Verified Cooperatives in Register',

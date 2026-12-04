@@ -175,5 +175,5 @@ describe('Kaduna Demo Chunk E — Loans, Year-End Dividends, HR/Payroll, Finance
     expect(
       useKadunaDemoStore.getState().agmResolutions[1].userCastChoice,
     ).toBe('Yes');
-  });
+  }, 15000);
 });

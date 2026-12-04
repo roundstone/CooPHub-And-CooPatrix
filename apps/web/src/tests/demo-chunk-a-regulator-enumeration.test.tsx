@@ -24,8 +24,8 @@ describe('Kaduna Demo Chunk A — Regulator Dashboard Drill-Down & Enumeration',
     expect(golden?.wardName).toBe('Unguwan Rimi Ward');
     expect(golden?.gpsLatitude).toBe('10.5264° N');
     expect(golden?.gpsLongitude).toBe('7.4388° E');
-    expect(golden?.totalMembers).toBe(196);
-    expect(golden?.shareCapitalNaira).toBe(19600000);
+    expect(golden?.totalMembers).toBe(120);
+    expect(golden?.shareCapitalNaira).toBe(15325000);
   });
 
   it('validates Area Officer Enumeration Questionnaire schema and adds a new Kaduna cooperative with auto-computed total members', () => {

@@ -1,8 +1,10 @@
 'use client';
 
 import { create } from 'zustand';
-import i18n, { getLanguageMetadata } from '@/lib/i18n';
+import i18n, { SUPPORTED_LANGUAGES, getLanguageMetadata } from '@/lib/i18n';
 import type { SupportedLanguageCode } from '@/types';
+
+const LANGUAGE_STORAGE_KEY = 'africoopers.language';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -36,6 +38,7 @@ export interface UiState {
   setTheme: (theme: ThemePreference) => void;
   toggleTheme: () => void;
   setLanguage: (lang: SupportedLanguageCode) => void;
+  hydrateLanguage: () => void;
   toggleTranslationInspector: () => void;
 }
 
@@ -80,10 +83,41 @@ export const useUiStore = create<UiState>((set, get) => ({
       document.documentElement.setAttribute('lang', lang);
       document.documentElement.setAttribute('dir', meta.direction);
     }
+    try {
+      window.localStorage?.setItem?.(LANGUAGE_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage block errors
+    }
     set({
       language: lang,
       direction: meta.direction,
     });
+  },
+
+  hydrateLanguage: () => {
+    if (typeof window === 'undefined') return;
+    try {
+      const stored = window.localStorage?.getItem?.(LANGUAGE_STORAGE_KEY);
+      if (
+        stored &&
+        SUPPORTED_LANGUAGES.some((l) => l.code === stored) &&
+        stored !== get().language
+      ) {
+        const lang = stored as SupportedLanguageCode;
+        const meta = getLanguageMetadata(lang);
+        i18n.changeLanguage(lang);
+        if (typeof document !== 'undefined') {
+          document.documentElement.setAttribute('lang', lang);
+          document.documentElement.setAttribute('dir', meta.direction);
+        }
+        set({
+          language: lang,
+          direction: meta.direction,
+        });
+      }
+    } catch {
+      // Ignore storage block errors
+    }
   },
 
   toggleTranslationInspector: () =>

@@ -60,7 +60,7 @@ describe('Kaduna Demo Chunk D — Coopatrix Cooperative Setup, Membership 360 & 
       nextOfKinPhone: '+234 803 719 5502',
     });
 
-    expect(created.memberNumber).toBe('ZSM-2026-006');
+    expect(created.memberNumber).toBe('ZSM-2026-00121');
     expect(useKadunaDemoStore.getState().members.length).toBe(
       initialMemberCount + 1,
     );

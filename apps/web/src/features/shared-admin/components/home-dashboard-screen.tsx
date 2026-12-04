@@ -48,16 +48,17 @@ import {
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useAuthStore } from '@/stores/use-auth-store';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  SEED_LEVEL3_UNITS,
+  SEED_STATES_OR_REGIONS,
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   deriveCooperativeGovernanceMeta,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import {
-  INITIAL_AREA_OFFICES_AND_LGAS,
-  INITIAL_STATES_OR_REGIONS,
-  INITIAL_WARDS,
-} from '../mocks/reference-config.mock';
 import {
   useHomeDashboard,
   useMarkNotificationRead,
@@ -93,7 +94,7 @@ export function HomeDashboardScreen() {
 
   const statesForCountry = React.useMemo(
     () =>
-      INITIAL_STATES_OR_REGIONS.filter(
+      SEED_STATES_OR_REGIONS.filter(
         (n) => n.countryId === activeCountry.id,
       ),
     [activeCountry.id],
@@ -101,28 +102,34 @@ export function HomeDashboardScreen() {
 
   const lgasForState = React.useMemo(
     () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
+      SEED_AREA_OFFICES.filter(
         (n) =>
           n.countryId === activeCountry.id &&
-          (activeStateId === 'ALL' || n.stateId === activeStateId),
+          (!activeStateId || activeStateId === 'ALL' || n.stateId === activeStateId),
       ),
     [activeCountry.id, activeStateId],
   );
 
   const wardsForLga = React.useMemo(
     () =>
-      INITIAL_WARDS.filter((n) =>
-        activeLgaId === 'ALL'
-          ? lgasForState.some((lga) => lga.id === n.lgaId)
-          : n.lgaId === activeLgaId,
+      SEED_LEVEL3_UNITS.filter((n) =>
+        !activeLgaId || activeLgaId === 'ALL'
+          ? lgasForState.some((lga) => lga.id === n.level2Id)
+          : n.level2Id === activeLgaId,
       ),
     [activeLgaId, lgasForState],
   );
 
-  // Scoped cooperatives based on 4-level drill-down (National -> State -> LGA -> Ward)
+  // Scoped cooperatives based on 4-level drill-down (National -> Level 1 -> Level 2 -> Level 3)
   const scopedCooperatives = React.useMemo(() => {
     return cooperatives.filter((coop) => {
-      if (activeStateId && activeStateId !== 'ALL' && coop.stateId !== activeStateId) {
+      if (
+        !matchesContextScope(
+          coop.stateId,
+          activeCountry.id,
+          activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+        )
+      ) {
         return false;
       }
       if (activeLgaId && activeLgaId !== 'ALL' && coop.lgaId !== activeLgaId) {
@@ -133,7 +140,7 @@ export function HomeDashboardScreen() {
       }
       return true;
     });
-  }, [cooperatives, activeStateId, activeLgaId, selectedWardId]);
+  }, [cooperatives, activeCountry.id, activeStateId, activeLgaId, selectedWardId]);
 
   const scopedLevyInvoices = React.useMemo(() => {
     const coopIds = new Set(scopedCooperatives.map((c) => c.id));
@@ -152,15 +159,15 @@ export function HomeDashboardScreen() {
 
   const drillDownLevelLabel = React.useMemo(() => {
     if (selectedWardId !== 'ALL' && activeWardNode) {
-      return `Ward Level: ${activeWardNode.name} (${activeLgaNode?.name ?? 'Kaduna'})`;
+      return `${activeCountry.addressLabels.level3} Level: ${activeWardNode.name} (${activeLgaNode?.name ?? activeCountry.name})`;
     }
     if (activeLgaId !== 'ALL' && activeLgaNode) {
       return `${activeCountry.addressLabels.level2} Level: ${activeLgaNode.name}`;
     }
-    if (activeStateId !== 'ALL' && activeStateNode) {
+    if (activeStateId && activeStateId !== 'ALL' && activeStateNode) {
       return `${activeCountry.addressLabels.level1} Level: ${activeStateNode.name}`;
     }
-    return `National Level: ${activeCountry.name} (All 36 States & FCT)`;
+    return `National Level: ${activeCountry.name} (All ${activeCountry.addressLabels.level1}s)`;
   }, [
     selectedWardId,
     activeWardNode,

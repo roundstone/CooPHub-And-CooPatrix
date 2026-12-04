@@ -32,6 +32,10 @@ import {
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatDisplayDate } from '@/lib/utils/formatters';
+import {
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import { useKadunaDemoStore } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
 
@@ -55,7 +59,16 @@ export function CertificationManagementScreen() {
   const { hasPermission } = usePermissions();
   const canIssue = hasPermission('certification.issue');
   const canManageTemplates = hasPermission('certification.templates.manage');
-  const { cooperatives, updateRegistrationStage } = useKadunaDemoStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
+  const { cooperatives: allCooperatives, updateRegistrationStage } =
+    useKadunaDemoStore();
+  const cooperatives = React.useMemo(
+    () =>
+      allCooperatives.filter((c) =>
+        matchesContextScope(c.stateId, activeCountry.id, activeStateId),
+      ),
+    [allCooperatives, activeCountry.id, activeStateId],
+  );
 
   const [activeTab, setActiveTab] = React.useState<CertManageTab>('reissue');
   const [reissueScope, setReissueScope] = React.useState<
@@ -294,7 +307,7 @@ export function CertificationManagementScreen() {
                             Selected Batch
                           </SelectItem>
                           <SelectItem value="BULK_FILTER">
-                            Bulk by State / LGA Filter
+                            Bulk by {activeCountry.addressLabels.level1} / {activeCountry.addressLabels.level2} Filter
                           </SelectItem>
                         </SelectContent>
                       </Select>

@@ -52,7 +52,18 @@ export interface PaginatedResult<T> {
   totalPages: number;
 }
 
-export type SupportedLanguageCode = 'en' | 'fr' | 'sw' | 'ar' | 'ha' | 'yo' | 'ig';
+export type SupportedLanguageCode =
+  | 'en'
+  | 'fr'
+  | 'sw'
+  | 'ar'
+  | 'ha'
+  | 'yo'
+  | 'ig'
+  | 'st'
+  | 'tn'
+  | 'ak'
+  | 'rw';
 
 export interface LanguageMetadata {
   code: SupportedLanguageCode;

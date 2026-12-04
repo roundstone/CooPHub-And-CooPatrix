@@ -40,13 +40,16 @@ import {
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type AccountReturnStatus,
   type KadunaAccountSubmission,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import { INITIAL_AREA_OFFICES_AND_LGAS } from '@/features/shared-admin/mocks/reference-config.mock';
 import type { SemanticStatusTone, WorkflowTimelineEntry } from '@/types';
 import { toast } from 'sonner';
 
@@ -179,7 +182,7 @@ export function AccountSubmissionScreen() {
 
   const lgasForState = React.useMemo(
     () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
+      SEED_AREA_OFFICES.filter(
         (n) =>
           n.countryId === activeCountry.id &&
           (!activeStateId ||
@@ -191,6 +194,17 @@ export function AccountSubmissionScreen() {
 
   const filteredSubmissions = React.useMemo(() => {
     return accountSubmissions.filter((sub) => {
+      const coop = cooperatives.find((c) => c.id === sub.cooperativeId);
+      if (
+        coop &&
+        !matchesContextScope(
+          coop.stateId,
+          activeCountry.id,
+          activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+        )
+      ) {
+        return false;
+      }
       if (
         activeLgaId &&
         activeLgaId !== 'ALL' &&

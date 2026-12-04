@@ -25,6 +25,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -40,16 +41,17 @@ import {
   StatusBadge,
 } from '@/components/shared';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  SEED_STATES_OR_REGIONS,
+  getLevel3UnitsForLevel2,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type CooperativeCategory,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import {
-  INITIAL_AREA_OFFICES_AND_LGAS,
-  INITIAL_BANKS_DIRECTORY,
-  INITIAL_WARDS,
-} from '@/features/shared-admin/mocks/reference-config.mock';
+import { INITIAL_BANKS_DIRECTORY } from '@/features/shared-admin/mocks/reference-config.mock';
 import type { DuplicateMatchCandidate } from '@/types';
 import {
   type EnumerationQuestionnaireFormValues,
@@ -100,7 +102,7 @@ const GPS_PRESETS_BY_LGA: Record<
 
 export function EnumerationQuestionnaireScreen() {
   const router = useRouter();
-  const { activeCountry } = useContextScopeStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
   const { cooperatives, addOrUpdateEnumeratedCooperative } =
     useKadunaDemoStore();
 
@@ -109,18 +111,27 @@ export function EnumerationQuestionnaireScreen() {
     'Locked · 9 Satellites (±2.8m)',
   );
 
-  const kadunaLgas = React.useMemo(
-    () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
-        (n) => n.countryId === 'NG' && n.stateId === 'NG-KD',
-      ),
-    [],
+  const activeState = React.useMemo(
+    () => SEED_STATES_OR_REGIONS.find((s) => s.id === activeStateId),
+    [activeStateId],
   );
 
-  const nigerianBanks = React.useMemo(
-    () => INITIAL_BANKS_DIRECTORY.filter((b) => b.countryId === 'NG'),
-    [],
+  const kadunaLgas = React.useMemo(
+    () =>
+      SEED_AREA_OFFICES.filter((n) =>
+        activeStateId
+          ? n.stateId === activeStateId
+          : n.countryId === activeCountry.id,
+      ),
+    [activeCountry.id, activeStateId],
   );
+
+  const nigerianBanks = React.useMemo(() => {
+    const byCountry = INITIAL_BANKS_DIRECTORY.filter(
+      (b) => b.countryId === activeCountry.id,
+    );
+    return byCountry.length > 0 ? byCountry : INITIAL_BANKS_DIRECTORY;
+  }, [activeCountry.id]);
 
   const form = useForm<EnumerationQuestionnaireFormValues>({
     resolver: zodResolver(enumerationQuestionnaireSchema),
@@ -146,10 +157,16 @@ export function EnumerationQuestionnaireScreen() {
       presidentName: 'Alhaji Kabiru Bello',
       presidentPhone: '+234 803 412 8890',
       presidentNin: '48192039481',
+      presidentTenureStart: '2024-07-01',
+      presidentTenureEnd: '2027-06-30',
       secretaryName: 'Hajiya Amina Musa',
       secretaryPhone: '+234 806 551 2309',
+      secretaryTenureStart: '2024-07-01',
+      secretaryTenureEnd: '2027-06-30',
       treasurerName: 'Mr. Yohanna Auta',
       treasurerPhone: '+234 802 778 4512',
+      treasurerTenureStart: '2024-07-01',
+      treasurerTenureEnd: '2027-06-30',
     },
   });
 
@@ -163,9 +180,21 @@ export function EnumerationQuestionnaireScreen() {
   const watchedSavings = Number(form.watch('totalSavingsNaira') || 0);
 
   const wardsForSelectedLga = React.useMemo(
-    () => INITIAL_WARDS.filter((n) => n.lgaId === watchedLgaId),
+    () => getLevel3UnitsForLevel2(watchedLgaId),
     [watchedLgaId],
   );
+
+  React.useEffect(() => {
+    if (kadunaLgas.length === 0) return;
+    if (!kadunaLgas.some((l) => l.id === watchedLgaId)) {
+      const nextLga = kadunaLgas[0];
+      form.setValue('lgaId', nextLga.id, { shouldValidate: true });
+      const firstLevel3 = getLevel3UnitsForLevel2(nextLga.id)[0];
+      if (firstLevel3) {
+        form.setValue('wardId', firstLevel3.id, { shouldValidate: true });
+      }
+    }
+  }, [form, kadunaLgas, watchedLgaId]);
 
   // Real-time duplicate check against existing Kaduna cooperatives
   const duplicateCandidates = React.useMemo<DuplicateMatchCandidate[]>(() => {
@@ -273,12 +302,16 @@ export function EnumerationQuestionnaireScreen() {
       certificateControlNumber: isGolden ? 'CERT-NG-KD-2026-00142' : '',
       name: values.name,
       cooperativeType: values.cooperativeType as CooperativeCategory,
-      stateId: 'NG-KD',
-      stateName: 'Kaduna State',
+      stateId: activeState?.id ?? selectedLga?.stateId ?? 'NG-KD',
+      stateName:
+        activeState?.name ??
+        SEED_STATES_OR_REGIONS.find((s) => s.id === selectedLga?.stateId)
+          ?.name ??
+        activeCountry.name,
       lgaId: values.lgaId,
-      lgaName: selectedLga?.name ?? 'Kaduna North',
+      lgaName: selectedLga?.name ?? values.lgaId,
       wardId: values.wardId,
-      wardName: selectedWard?.name ?? 'Unguwan Rimi',
+      wardName: selectedWard?.name ?? values.wardId,
       physicalAddress: values.physicalAddress,
       gpsLatitude: values.gpsLatitude,
       gpsLongitude: values.gpsLongitude,
@@ -300,6 +333,13 @@ export function EnumerationQuestionnaireScreen() {
         ? 'Approved & Certificate Issued'
         : 'Submitted — Pending Area Officer Review',
       isGoldenThread: isGolden,
+      executiveTenureExpiry: [
+        values.presidentTenureEnd,
+        values.secretaryTenureEnd,
+        values.treasurerTenureEnd,
+      ]
+        .filter(Boolean)
+        .sort()[0],
       trustees: [
         {
           id: `TR-${Date.now()}-1`,
@@ -308,6 +348,8 @@ export function EnumerationQuestionnaireScreen() {
           phone: values.presidentPhone,
           gender: 'Male',
           nationalIdNumber: values.presidentNin,
+          tenureStartDate: values.presidentTenureStart,
+          tenureEndDate: values.presidentTenureEnd,
         },
         {
           id: `TR-${Date.now()}-2`,
@@ -316,6 +358,8 @@ export function EnumerationQuestionnaireScreen() {
           phone: values.secretaryPhone,
           gender: 'Female',
           nationalIdNumber: '59201847261',
+          tenureStartDate: values.secretaryTenureStart,
+          tenureEndDate: values.secretaryTenureEnd,
         },
         {
           id: `TR-${Date.now()}-3`,
@@ -324,12 +368,14 @@ export function EnumerationQuestionnaireScreen() {
           phone: values.treasurerPhone,
           gender: 'Male',
           nationalIdNumber: '62019483715',
+          tenureStartDate: values.treasurerTenureStart,
+          tenureEndDate: values.treasurerTenureEnd,
         },
       ],
     });
 
     toast.success(
-      `${saved.name} (${saved.enumerationCode}) saved to Kaduna State Enumeration Register.`,
+      `${saved.name} (${saved.enumerationCode}) saved to ${saved.stateName} Enumeration Register.`,
     );
     router.push('/coophub/enumeration');
   };
@@ -457,6 +503,7 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="founded-year"
                   type="number"
+                  disableGrouping
                   {...form.register('foundedYear')}
                   className="h-10 font-mono text-xs"
                 />
@@ -464,15 +511,13 @@ export function EnumerationQuestionnaireScreen() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                  Kaduna {activeCountry.addressLabels.level2} *
+                  {activeCountry.addressLabels.level2} *
                 </label>
                 <Select
                   value={watchedLgaId}
                   onValueChange={(val) => {
                     form.setValue('lgaId', val, { shouldValidate: true });
-                    const firstWard = INITIAL_WARDS.find(
-                      (n) => n.lgaId === val,
-                    );
+                    const firstWard = getLevel3UnitsForLevel2(val)[0];
                     if (firstWard) {
                       form.setValue('wardId', firstWard.id, {
                         shouldValidate: true,
@@ -486,7 +531,7 @@ export function EnumerationQuestionnaireScreen() {
                   }}
                 >
                   <SelectTrigger
-                    aria-label="Kaduna Local Government Area"
+                    aria-label={activeCountry.addressLabels.level2}
                     className="h-10 text-xs"
                   >
                     <SelectValue />
@@ -511,7 +556,10 @@ export function EnumerationQuestionnaireScreen() {
                     form.setValue('wardId', val, { shouldValidate: true })
                   }
                 >
-                  <SelectTrigger aria-label="Ward" className="h-10 text-xs">
+                  <SelectTrigger
+                    aria-label={activeCountry.addressLabels.level3}
+                    className="h-10 text-xs"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -609,7 +657,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="male-members"
                   type="number"
-                  {...form.register('maleMembers')}
+                  value={form.watch('maleMembers') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'maleMembers',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -624,7 +681,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="female-members"
                   type="number"
-                  {...form.register('femaleMembers')}
+                  value={form.watch('femaleMembers') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'femaleMembers',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -639,7 +705,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="youth-members"
                   type="number"
-                  {...form.register('youthMembers')}
+                  value={form.watch('youthMembers') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'youthMembers',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -654,7 +729,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="share-capital"
                   type="number"
-                  {...form.register('shareCapitalNaira')}
+                  value={form.watch('shareCapitalNaira') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'shareCapitalNaira',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -669,7 +753,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="total-savings"
                   type="number"
-                  {...form.register('totalSavingsNaira')}
+                  value={form.watch('totalSavingsNaira') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'totalSavingsNaira',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -684,7 +777,16 @@ export function EnumerationQuestionnaireScreen() {
                 <Input
                   id="loan-portfolio"
                   type="number"
-                  {...form.register('activeLoanPortfolioNaira')}
+                  value={form.watch('activeLoanPortfolioNaira') ?? ''}
+                  onChange={(e) =>
+                    form.setValue(
+                      'activeLoanPortfolioNaira',
+                      e.target.value === ''
+                        ? ('' as unknown as number)
+                        : Number(e.target.value),
+                      { shouldValidate: true, shouldDirty: true },
+                    )
+                  }
                   className="h-10 font-mono text-xs"
                 />
               </div>
@@ -820,6 +922,145 @@ export function EnumerationQuestionnaireScreen() {
                   {...form.register('treasurerName')}
                   className="h-10 text-xs"
                 />
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-border/70 pt-4">
+              <p className="mb-3 text-xs font-semibold text-foreground">
+                Executive Tenure Period (Office Entry &amp; Exit Dates)
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    President Tenure
+                  </p>
+                  <div>
+                    <label
+                      htmlFor="president-tenure-start"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure Start Date (Came In) *
+                    </label>
+                    <DatePicker
+                      id="president-tenure-start"
+                      value={form.watch('presidentTenureStart')}
+                      onChange={(iso) =>
+                        form.setValue('presidentTenureStart', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="president-tenure-end"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure End Date (Goes Out) *
+                    </label>
+                    <DatePicker
+                      id="president-tenure-end"
+                      value={form.watch('presidentTenureEnd')}
+                      onChange={(iso) =>
+                        form.setValue('presidentTenureEnd', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    General Secretary Tenure
+                  </p>
+                  <div>
+                    <label
+                      htmlFor="secretary-tenure-start"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure Start Date (Came In) *
+                    </label>
+                    <DatePicker
+                      id="secretary-tenure-start"
+                      value={form.watch('secretaryTenureStart')}
+                      onChange={(iso) =>
+                        form.setValue('secretaryTenureStart', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="secretary-tenure-end"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure End Date (Goes Out) *
+                    </label>
+                    <DatePicker
+                      id="secretary-tenure-end"
+                      value={form.watch('secretaryTenureEnd')}
+                      onChange={(iso) =>
+                        form.setValue('secretaryTenureEnd', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-muted/20 p-3 space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Treasurer Tenure
+                  </p>
+                  <div>
+                    <label
+                      htmlFor="treasurer-tenure-start"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure Start Date (Came In) *
+                    </label>
+                    <DatePicker
+                      id="treasurer-tenure-start"
+                      value={form.watch('treasurerTenureStart')}
+                      onChange={(iso) =>
+                        form.setValue('treasurerTenureStart', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="treasurer-tenure-end"
+                      className="mb-1 block text-[11px] font-medium text-foreground"
+                    >
+                      Tenure End Date (Goes Out) *
+                    </label>
+                    <DatePicker
+                      id="treasurer-tenure-end"
+                      value={form.watch('treasurerTenureEnd')}
+                      onChange={(iso) =>
+                        form.setValue('treasurerTenureEnd', iso, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        })
+                      }
+                      className="h-9"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </fieldset>

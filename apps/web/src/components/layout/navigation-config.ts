@@ -99,6 +99,16 @@ export const NAVIGATION_ITEMS: NavItemConfig[] = [
     modulePrefix: 'GV',
     requiredPermissions: ['governance.view', 'governance.broadcast'],
   },
+  {
+    id: 'nav-governance-tenure',
+    screenRange: 'GV-07',
+    translationKey: 'nav.governance_tenure',
+    fallbackLabel: 'Executive Officers Tenure',
+    href: '/coophub/governance/executive-tenure',
+    platform: 'coophub',
+    modulePrefix: 'GV',
+    requiredPermissions: ['governance.view', 'governance.broadcast'],
+  },
 
   // Coopatrix Cooperative ERP Modules (Documents 6 to 11)
   {

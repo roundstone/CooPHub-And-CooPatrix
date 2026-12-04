@@ -40,10 +40,16 @@ export const enumerationQuestionnaireSchema = z.object({
   presidentName: z.string().min(3, 'Enter the President full name.'),
   presidentPhone: z.string().min(7, 'Enter the President mobile phone number.'),
   presidentNin: z.string().min(11, 'Enter an 11-digit National Identification Number.'),
+  presidentTenureStart: z.string().optional(),
+  presidentTenureEnd: z.string().optional(),
   secretaryName: z.string().min(3, 'Enter the General Secretary full name.'),
   secretaryPhone: z.string().min(7, 'Enter the General Secretary mobile phone number.'),
+  secretaryTenureStart: z.string().optional(),
+  secretaryTenureEnd: z.string().optional(),
   treasurerName: z.string().min(3, 'Enter the Treasurer full name.'),
   treasurerPhone: z.string().min(7, 'Enter the Treasurer mobile phone number.'),
+  treasurerTenureStart: z.string().optional(),
+  treasurerTenureEnd: z.string().optional(),
 });
 
 export type EnumerationQuestionnaireFormValues = z.infer<

@@ -37,16 +37,17 @@ import {
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_AREA_OFFICES,
+  SEED_LEVEL3_UNITS,
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   deriveCooperativeGovernanceMeta,
   type KadunaCooperativeRecord,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import {
-  INITIAL_AREA_OFFICES_AND_LGAS,
-  INITIAL_WARDS,
-} from '@/features/shared-admin/mocks/reference-config.mock';
 
 export function EnumerationRegisterScreen() {
   const { hasPermission } = usePermissions();
@@ -68,27 +69,33 @@ export function EnumerationRegisterScreen() {
 
   const kadunaLgas = React.useMemo(
     () =>
-      INITIAL_AREA_OFFICES_AND_LGAS.filter(
+      SEED_AREA_OFFICES.filter(
         (n) =>
           n.countryId === activeCountry.id &&
-          (activeStateId === 'ALL' || n.stateId === activeStateId),
+          (!activeStateId || activeStateId === 'ALL' || n.stateId === activeStateId),
       ),
     [activeCountry.id, activeStateId],
   );
 
   const wardsForLga = React.useMemo(
     () =>
-      INITIAL_WARDS.filter((n) =>
-        activeLgaId === 'ALL'
-          ? kadunaLgas.some((l) => l.id === n.lgaId)
-          : n.lgaId === activeLgaId,
+      SEED_LEVEL3_UNITS.filter((n) =>
+        !activeLgaId || activeLgaId === 'ALL'
+          ? kadunaLgas.some((l) => l.id === n.level2Id)
+          : n.level2Id === activeLgaId,
       ),
     [activeLgaId, kadunaLgas],
   );
 
   const filteredCooperatives = React.useMemo(() => {
     return cooperatives.filter((coop) => {
-      if (activeStateId && activeStateId !== 'ALL' && coop.stateId !== activeStateId) {
+      if (
+        !matchesContextScope(
+          coop.stateId,
+          activeCountry.id,
+          activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+        )
+      ) {
         return false;
       }
       if (activeLgaId && activeLgaId !== 'ALL' && coop.lgaId !== activeLgaId) {
@@ -116,6 +123,7 @@ export function EnumerationRegisterScreen() {
     });
   }, [
     cooperatives,
+    activeCountry.id,
     activeStateId,
     activeLgaId,
     selectedWardId,
@@ -123,6 +131,15 @@ export function EnumerationRegisterScreen() {
     selectedChannel,
     searchQuery,
   ]);
+
+  React.useEffect(() => {
+    if (
+      !inspectedCoop ||
+      !filteredCooperatives.some((c) => c.id === inspectedCoop.id)
+    ) {
+      setInspectedCoop(filteredCooperatives[0] ?? null);
+    }
+  }, [filteredCooperatives, inspectedCoop]);
 
   const totalMembers = filteredCooperatives.reduce(
     (sum, c) => sum + c.totalMembers,

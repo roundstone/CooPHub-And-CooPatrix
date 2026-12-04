@@ -30,7 +30,10 @@ import {
 } from '@/components/ui/select';
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import { useKadunaDemoStore } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
 
@@ -71,8 +74,22 @@ const INITIAL_RECIPIENTS: SubmissionRecipient[] = [
 ];
 
 export function AccountSubmissionSettingsAndReportsScreen() {
-  const { activeCountry } = useContextScopeStore();
-  const { cooperatives, accountSubmissions } = useKadunaDemoStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
+  const { cooperatives: allCooperatives, accountSubmissions: allSubmissions } =
+    useKadunaDemoStore();
+
+  const cooperatives = React.useMemo(
+    () =>
+      allCooperatives.filter((c) =>
+        matchesContextScope(c.stateId, activeCountry.id, activeStateId),
+      ),
+    [allCooperatives, activeCountry.id, activeStateId],
+  );
+
+  const accountSubmissions = React.useMemo(() => {
+    const ids = new Set(cooperatives.map((c) => c.id));
+    return allSubmissions.filter((s) => ids.has(s.cooperativeId));
+  }, [allSubmissions, cooperatives]);
 
   const [activeTab, setActiveTab] =
     React.useState<AccountSettingsTab>('tat');

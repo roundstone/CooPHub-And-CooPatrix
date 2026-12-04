@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { toast } from 'sonner';
-import { RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Save, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   EmptyState,
   ErrorRetryState,
@@ -19,6 +19,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -28,9 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { formatCurrency } from '@/lib/utils/formatters';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { useAuthStore } from '@/stores/use-auth-store';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  type StatutoryFeeCategory,
+  useKadunaDemoStore,
+} from '@/stores/use-kaduna-demo-store';
 import { AdminSectionNav } from './admin-section-nav';
 import {
   useConfigurableProfiles,
@@ -63,6 +76,66 @@ export function ConfigurableValuesScreen() {
   const user = useAuthStore((s) => s.user);
   const activeCountry = useContextScopeStore((s) => s.activeCountry);
   const activeGlobalStateId = useContextScopeStore((s) => s.activeStateId);
+
+  const {
+    statutoryFeeCategories,
+    addStatutoryFeeCategory,
+    updateStatutoryFeeCategory,
+    deleteStatutoryFeeCategory,
+  } = useKadunaDemoStore();
+
+  const [categoryDialogOpen, setCategoryDialogOpen] = React.useState(false);
+  const [editingCategory, setEditingCategory] =
+    React.useState<StatutoryFeeCategory | null>(null);
+  const [catName, setCatName] = React.useState('');
+  const [catAmount, setCatAmount] = React.useState<number>(25000);
+  const [catFrequency, setCatFrequency] =
+    React.useState<StatutoryFeeCategory['frequency']>('Annual');
+  const [catIsActive, setCatIsActive] = React.useState(true);
+
+  const openAddCategoryDialog = () => {
+    setEditingCategory(null);
+    setCatName('');
+    setCatAmount(25000);
+    setCatFrequency('Annual');
+    setCatIsActive(true);
+    setCategoryDialogOpen(true);
+  };
+
+  const openEditCategoryDialog = (cat: StatutoryFeeCategory) => {
+    setEditingCategory(cat);
+    setCatName(cat.name);
+    setCatAmount(cat.defaultAmount);
+    setCatFrequency(cat.frequency);
+    setCatIsActive(cat.isActive);
+    setCategoryDialogOpen(true);
+  };
+
+  const handleSaveCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catName.trim()) {
+      toast.error('Enter a Statutory Fee / Levy Category name.');
+      return;
+    }
+    if (editingCategory) {
+      updateStatutoryFeeCategory(editingCategory.id, {
+        name: catName.trim(),
+        defaultAmount: Number(catAmount) || 0,
+        frequency: catFrequency,
+        isActive: catIsActive,
+      });
+      toast.success(`Updated category "${catName.trim()}".`);
+    } else {
+      addStatutoryFeeCategory({
+        name: catName.trim(),
+        defaultAmount: Number(catAmount) || 0,
+        frequency: catFrequency,
+        isActive: catIsActive,
+      });
+      toast.success(`Added Statutory Fee / Levy Category "${catName.trim()}".`);
+    }
+    setCategoryDialogOpen(false);
+  };
 
   const profilesQuery = useConfigurableProfiles();
   const geographyQuery = useGeographyHierarchy();
@@ -537,6 +610,222 @@ export function ConfigurableValuesScreen() {
           </div>
         </div>
       </form>
+
+      {/* 4. Statutory Fee / Levy Categories (CooPay Dropdown Management) */}
+      <Card id="statutory-fee-categories">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="text-base">
+              4. Statutory Fee / Levy Categories (CooPay)
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Manage the fee and levy categories available when issuing CooPay
+              invoices, including default assessment amounts and billing
+              frequency.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={openAddCategoryDialog}
+            className="shrink-0"
+          >
+            <Plus className="me-1.5 h-3.5 w-3.5" />
+            Add Fee / Levy Category
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs text-muted-foreground">
+                  <th className="py-2.5 pe-4 text-start font-medium">
+                    Category Name
+                  </th>
+                  <th className="py-2.5 px-3 text-start font-medium">
+                    Default Amount ({activeCountry.currencySymbol})
+                  </th>
+                  <th className="py-2.5 px-3 text-start font-medium">
+                    Frequency
+                  </th>
+                  <th className="py-2.5 px-3 text-start font-medium">Status</th>
+                  <th className="py-2.5 ps-3 text-end font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {statutoryFeeCategories.map((cat) => (
+                  <tr key={cat.id} className="align-middle">
+                    <td className="py-3 pe-4 text-xs font-semibold text-foreground">
+                      {cat.name}
+                    </td>
+                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-foreground">
+                      {formatCurrency(
+                        cat.defaultAmount,
+                        activeCountry.currencySymbol,
+                        0,
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-xs text-muted-foreground">
+                      {cat.frequency}
+                    </td>
+                    <td className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          updateStatutoryFeeCategory(cat.id, {
+                            isActive: !cat.isActive,
+                          });
+                          toast.success(
+                            `${cat.name} marked as ${!cat.isActive ? 'Active' : 'Inactive'}.`,
+                          );
+                        }}
+                        className="cursor-pointer"
+                      >
+                        {cat.isActive ? (
+                          <Badge variant="success">Active</Badge>
+                        ) : (
+                          <Badge variant="outline">Inactive</Badge>
+                        )}
+                      </button>
+                    </td>
+                    <td className="py-3 ps-3 text-end">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 text-xs"
+                          onClick={() => openEditCategoryDialog(cat)}
+                        >
+                          <Pencil className="me-1 h-3 w-3" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Delete ${cat.name}`}
+                          className="h-8 text-xs text-destructive hover:text-destructive"
+                          disabled={statutoryFeeCategories.length <= 1}
+                          onClick={() => {
+                            deleteStatutoryFeeCategory(cat.id);
+                            toast.success(`Removed "${cat.name}".`);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingCategory
+                ? 'Edit Statutory Fee / Levy Category'
+                : 'Add Statutory Fee / Levy Category'}
+            </DialogTitle>
+            <DialogDescription>
+              Configure the category name, default assessment amount, and
+              frequency shown in CooPay invoice generation.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveCategory} className="space-y-4">
+            <div>
+              <Label htmlFor="fee-cat-name" className="text-xs font-semibold">
+                Category Name *
+              </Label>
+              <Input
+                id="fee-cat-name"
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="e.g. Annual Cooperative Inspection Levy"
+                className="mt-1 h-10 text-xs"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label
+                  htmlFor="fee-cat-amount"
+                  className="text-xs font-semibold"
+                >
+                  Default Amount ({activeCountry.currencySymbol}) *
+                </Label>
+                <Input
+                  id="fee-cat-amount"
+                  type="number"
+                  min={0}
+                  value={catAmount}
+                  onChange={(e) => setCatAmount(Number(e.target.value))}
+                  className="mt-1 h-10 font-mono text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label className="text-xs font-semibold">Frequency *</Label>
+                <Select
+                  value={catFrequency}
+                  onValueChange={(val) =>
+                    setCatFrequency(val as StatutoryFeeCategory['frequency'])
+                  }
+                >
+                  <SelectTrigger
+                    aria-label="Fee frequency"
+                    className="mt-1 h-10 text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Annual">Annual</SelectItem>
+                    <SelectItem value="One-Time">One-Time</SelectItem>
+                    <SelectItem value="Per Filing">Per Filing</SelectItem>
+                    <SelectItem value="Per Request">Per Request</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                id="fee-cat-active"
+                type="checkbox"
+                checked={catIsActive}
+                onChange={(e) => setCatIsActive(e.target.checked)}
+                className="h-4 w-4 rounded border-input accent-primary"
+              />
+              <Label
+                htmlFor="fee-cat-active"
+                className="cursor-pointer text-xs font-medium"
+              >
+                Active (visible in CooPay invoice dropdown)
+              </Label>
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCategoryDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">
+                {editingCategory ? 'Save Changes' : 'Add Category'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

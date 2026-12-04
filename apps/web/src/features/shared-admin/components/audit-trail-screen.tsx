@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -233,12 +234,13 @@ export function AuditTrailScreen() {
                 </SelectContent>
               </Select>
 
-              <Input
-                type="date"
+              <DatePicker
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={setDateFrom}
+                placeholder="Filter from date"
+                clearable
                 aria-label="Filter from date"
-                className="h-9 w-[150px] font-tabular text-xs"
+                className="h-9 w-[165px]"
               />
             </div>
           }

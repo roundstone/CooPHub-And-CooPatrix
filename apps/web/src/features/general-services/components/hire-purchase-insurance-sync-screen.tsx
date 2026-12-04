@@ -12,11 +12,22 @@ import {
   ArrowLeft,
   CheckCircle2,
   Landmark,
+  Plus,
+  Receipt,
   RefreshCw,
   ShieldPlus,
   ShoppingCart,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -52,6 +63,61 @@ interface InsurancePolicy {
   sumAssuredNaira: number;
   claimStatus: 'Active — No Claims' | 'Claim Pending Settlement' | 'Claim Settled';
 }
+
+interface CoophubPublicFund {
+  id: string;
+  controlNumber: string;
+  title: string;
+  funderName: string;
+  fundingType: 'Revolving Loan' | 'Direct Grant';
+  interestRatePercent: number;
+  tenorLabel: string;
+  maxPerMember: number;
+  availableAllocation: number;
+}
+
+interface MemberPublicFundApplication {
+  id: string;
+  fundId: string;
+  controlNumber: string;
+  fundTitle: string;
+  fundingType: 'Revolving Loan' | 'Direct Grant';
+  memberName: string;
+  requestedAmount: number;
+  repaidAmount: number;
+  purpose: string;
+  status:
+    | 'Submitted — Pending Committee'
+    | 'Approved & Disbursed'
+    | 'Part Payment'
+    | 'Fully Repaid';
+  submittedAt: string;
+}
+
+const INITIAL_PUBLIC_FUNDS: CoophubPublicFund[] = [
+  {
+    id: 'PF-01',
+    controlNumber: 'FND-NG-KD-2026-001',
+    title: 'Kaduna Dry-Season Irrigation & Agro-Inputs Revolving Fund',
+    funderName: 'State Agro-Development Fund + AfDB',
+    fundingType: 'Revolving Loan',
+    interestRatePercent: 5,
+    tenorLabel: '12 Months',
+    maxPerMember: 1500000,
+    availableAllocation: 25000000,
+  },
+  {
+    id: 'PF-02',
+    controlNumber: 'FND-NG-KD-2026-002',
+    title: 'Women Shea & Dairy Cold-Chain Matching Grant',
+    funderName: 'Ministry of Women Affairs / Donor Pool',
+    fundingType: 'Direct Grant',
+    interestRatePercent: 0,
+    tenorLabel: 'Non-Repayable',
+    maxPerMember: 500000,
+    availableAllocation: 12000000,
+  },
+];
 
 export function HirePurchaseInsuranceSyncScreen() {
   const { activeCountry } = useContextScopeStore();
@@ -95,6 +161,108 @@ export function HirePurchaseInsuranceSyncScreen() {
   ]);
 
   const [lastSyncedAt, setLastSyncedAt] = React.useState<string | null>(null);
+
+  // CooPHuB Public Funds & Member Applications (IN-01..IN-02)
+  const [publicFunds] =
+    React.useState<CoophubPublicFund[]>(INITIAL_PUBLIC_FUNDS);
+  const [fundApplications, setFundApplications] = React.useState<
+    MemberPublicFundApplication[]
+  >([
+    {
+      id: 'PFA-01',
+      fundId: 'PF-01',
+      controlNumber: 'FND-NG-KD-2026-001',
+      fundTitle: 'Kaduna Dry-Season Irrigation & Agro-Inputs Revolving Fund',
+      fundingType: 'Revolving Loan',
+      memberName: members[0]?.fullName ?? 'Alhaji Musa Abdullahi',
+      requestedAmount: 750000,
+      repaidAmount: 250000,
+      purpose: 'Solar drip irrigation kit for 2-hectare maize farm',
+      status: 'Part Payment',
+      submittedAt: '2026-11-15',
+    },
+  ]);
+
+  const [applyModalOpen, setApplyModalOpen] = React.useState(false);
+  const [applyFundId, setApplyFundId] = React.useState(
+    INITIAL_PUBLIC_FUNDS[0].id,
+  );
+  const [applyMemberName, setApplyMemberName] = React.useState(
+    members[0]?.fullName ?? 'Alhaji Musa Abdullahi',
+  );
+  const [applyAmount, setApplyAmount] = React.useState<number>(500000);
+  const [applyPurpose, setApplyPurpose] = React.useState('');
+
+  const openApplyForFund = (fund: CoophubPublicFund) => {
+    setApplyFundId(fund.id);
+    setApplyAmount(Math.min(500000, fund.maxPerMember));
+    setApplyPurpose('');
+    setApplyModalOpen(true);
+  };
+
+  const handleSubmitPublicFundApplication = (e: React.FormEvent) => {
+    e.preventDefault();
+    const fund =
+      publicFunds.find((f) => f.id === applyFundId) ?? publicFunds[0];
+    const amt = Math.max(1000, Number(applyAmount) || 0);
+    if (amt > fund.maxPerMember) {
+      toast.error(
+        `Requested amount exceeds per-member limit of ${formatCurrency(fund.maxPerMember, activeCountry.currencySymbol, 0)}.`,
+      );
+      return;
+    }
+    if (!applyPurpose.trim()) {
+      toast.error('Please enter the fund utilization purpose.');
+      return;
+    }
+    const created: MemberPublicFundApplication = {
+      id: `PFA-0${fundApplications.length + 1}`,
+      fundId: fund.id,
+      controlNumber: fund.controlNumber,
+      fundTitle: fund.title,
+      fundingType: fund.fundingType,
+      memberName: applyMemberName,
+      requestedAmount: amt,
+      repaidAmount: 0,
+      purpose: applyPurpose.trim(),
+      status: 'Submitted — Pending Committee',
+      submittedAt: new Date().toISOString().slice(0, 10),
+    };
+    setFundApplications((prev) => [created, ...prev]);
+    setApplyModalOpen(false);
+    toast.success(
+      `Submitted ${fund.fundingType} application for ${applyMemberName} under ${fund.controlNumber}.`,
+    );
+  };
+
+  const handleApproveApplication = (appId: string) => {
+    setFundApplications((prev) =>
+      prev.map((app) =>
+        app.id === appId ? { ...app, status: 'Approved & Disbursed' } : app,
+      ),
+    );
+    toast.success(
+      'Application approved and disbursed from CooPHuB on-lending pool.',
+    );
+  };
+
+  const handleRecordFundRepayment = (appId: string) => {
+    setFundApplications((prev) =>
+      prev.map((app) => {
+        if (app.id !== appId) return app;
+        const remaining = Math.max(0, app.requestedAmount - app.repaidAmount);
+        const instalment = Math.min(remaining, Math.round(app.requestedAmount / 2));
+        const nextRepaid = app.repaidAmount + instalment;
+        return {
+          ...app,
+          repaidAmount: nextRepaid,
+          status:
+            nextRepaid >= app.requestedAmount ? 'Fully Repaid' : 'Part Payment',
+        };
+      }),
+    );
+    toast.success('Member public fund repayment recorded.');
+  };
 
   const handleCreateHirePurchase = (e: React.FormEvent) => {
     e.preventDefault();
@@ -375,58 +543,358 @@ export function HirePurchaseInsuranceSyncScreen() {
 
         {/* Tab 3: CooPHuB Funds & On-Lending Sync (IN-01..IN-02) */}
         {activeTab === 'coophub-sync' && (
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-bold text-foreground">
-                  CooPHuB Institutional Funds Received &amp; On-Lending Rollup
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Mirrors wholesale tranches received from CooPHuB and syncs member retail loan repayments back to the regulator escrow monitor.
-                </p>
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground">
+                    CooPHuB Institutional Funds Received &amp; On-Lending Rollup
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Browse open CooPHuB public funds, submit member applications, approve disbursements, and sync member repayments back to CooPHuB.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openApplyForFund(publicFunds[0])}
+                  >
+                    <Plus className="me-1.5 h-3.5 w-3.5" />
+                    Apply for CooPHuB Public Fund
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setLastSyncedAt(new Date().toLocaleTimeString());
+                      toast.success(
+                        'Synchronized Coopatrix member repayment rollup to CooPHuB.',
+                      );
+                    }}
+                  >
+                    <RefreshCw className="me-1.5 h-3.5 w-3.5" />
+                    Sync Rollup to CooPHuB
+                  </Button>
+                </div>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setLastSyncedAt(new Date().toLocaleTimeString());
-                  toast.success(
-                    'Synchronized Coopatrix member repayment rollup to CooPHuB.',
-                  );
-                }}
-              >
-                <RefreshCw className="me-1.5 h-3.5 w-3.5" />
-                Sync Rollup to CooPHuB
-              </Button>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
+                <div className="rounded-xl border border-border/70 bg-background p-4">
+                  <span className="text-muted-foreground">
+                    Wholesale Tranches Received
+                  </span>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-foreground">
+                    {formatCurrency(60000000, activeCountry.currencySymbol)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-background p-4">
+                  <span className="text-muted-foreground">
+                    Retail Member Loans Disbursed
+                  </span>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-emerald-700">
+                    {formatCurrency(
+                      totalRetailLoans +
+                        fundApplications
+                          .filter((a) => a.status !== 'Submitted — Pending Committee')
+                          .reduce((s, a) => s + a.requestedAmount, 0),
+                      activeCountry.currencySymbol,
+                    )}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/70 bg-background p-4">
+                  <span className="text-muted-foreground">
+                    Last CooPHuB Telemetry Sync
+                  </span>
+                  <p className="mt-1 font-mono text-sm font-bold text-primary">
+                    {lastSyncedAt ?? 'Ready to Sync'}
+                  </p>
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs">
-              <div className="rounded-xl border border-border/70 bg-background p-4">
-                <span className="text-muted-foreground">
-                  Wholesale Tranches Received
-                </span>
-                <p className="mt-1 font-mono text-lg font-bold text-foreground">
-                  {formatCurrency(60000000, activeCountry.currencySymbol)}
+
+            {/* Open CooPHuB Public Funds Directory (IN-01) */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Open CooPHuB Public Funds Available to Members
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Select an active government or donor intervention fund below to submit a member application.
                 </p>
               </div>
-              <div className="rounded-xl border border-border/70 bg-background p-4">
-                <span className="text-muted-foreground">
-                  Retail Member Loans Disbursed
-                </span>
-                <p className="mt-1 font-mono text-lg font-bold text-emerald-700">
-                  {formatCurrency(totalRetailLoans, activeCountry.currencySymbol)}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {publicFunds.map((fund) => (
+                  <div
+                    key={fund.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card-subtle/30 p-4 text-xs"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-primary">
+                          {fund.controlNumber}
+                        </span>
+                        <Badge
+                          variant={
+                            fund.fundingType === 'Direct Grant'
+                              ? 'success'
+                              : 'info'
+                          }
+                        >
+                          {fund.fundingType}
+                        </Badge>
+                      </div>
+                      <p className="font-semibold text-foreground">
+                        {fund.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Source: {fund.funderName} · {fund.interestRatePercent}% p.a. ·{' '}
+                        {fund.tenorLabel}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                      <div className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                        Max/Member:{' '}
+                        <strong className="text-foreground">
+                          {formatCurrency(
+                            fund.maxPerMember,
+                            activeCountry.currencySymbol,
+                            0,
+                          )}
+                        </strong>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => openApplyForFund(fund)}
+                      >
+                        Apply for Fund
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Member Applications & Repayment Tracker (IN-02) */}
+            <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">
+                  Member Public Fund Applications &amp; Repayments
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Track member applications submitted against CooPHuB public funds, approve disbursements, and record loan repayments.
                 </p>
               </div>
-              <div className="rounded-xl border border-border/70 bg-background p-4">
-                <span className="text-muted-foreground">
-                  Last CooPHuB Telemetry Sync
-                </span>
-                <p className="mt-1 font-mono text-sm font-bold text-primary">
-                  {lastSyncedAt ?? 'Ready to Sync'}
-                </p>
+              <div className="space-y-3">
+                {fundApplications.map((app) => {
+                  const outstanding = Math.max(
+                    0,
+                    app.requestedAmount - app.repaidAmount,
+                  );
+                  return (
+                    <div
+                      key={app.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background p-4 text-xs"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-foreground">
+                            {app.memberName}
+                          </span>
+                          <Badge variant="outline">{app.fundingType}</Badge>
+                          <span className="font-mono text-[11px] text-primary">
+                            {app.controlNumber}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {app.fundTitle} — {app.purpose}
+                        </p>
+                        <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                          Requested:{' '}
+                          <strong className="text-foreground">
+                            {formatCurrency(
+                              app.requestedAmount,
+                              activeCountry.currencySymbol,
+                              0,
+                            )}
+                          </strong>
+                          {app.fundingType === 'Revolving Loan' && (
+                            <>
+                              {' '}
+                              · Repaid:{' '}
+                              <strong className="text-emerald-700 dark:text-emerald-400">
+                                {formatCurrency(
+                                  app.repaidAmount,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </strong>{' '}
+                              · Outstanding:{' '}
+                              <strong className="text-amber-700 dark:text-amber-400">
+                                {formatCurrency(
+                                  outstanding,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </strong>
+                            </>
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge
+                          label={app.status}
+                          tone={
+                            app.status === 'Fully Repaid' ||
+                            app.status === 'Approved & Disbursed'
+                              ? 'success'
+                              : app.status === 'Part Payment'
+                                ? 'warning'
+                                : 'info'
+                          }
+                        />
+                        {app.status === 'Submitted — Pending Committee' && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleApproveApplication(app.id)}
+                          >
+                            <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
+                            Approve &amp; Disburse
+                          </Button>
+                        )}
+                        {app.fundingType === 'Revolving Loan' &&
+                          app.status !== 'Submitted — Pending Committee' &&
+                          outstanding > 0 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleRecordFundRepayment(app.id)}
+                            >
+                              <Receipt className="me-1.5 h-3.5 w-3.5" />
+                              Record Repayment
+                            </Button>
+                          )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
         )}
+
+        <Dialog open={applyModalOpen} onOpenChange={setApplyModalOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Apply for CooPHuB Public Fund</DialogTitle>
+              <DialogDescription>
+                Submit a member application for an open CooPHuB grant or revolving intervention loan.
+              </DialogDescription>
+            </DialogHeader>
+            <form
+              onSubmit={handleSubmitPublicFundApplication}
+              className="min-w-0 space-y-4"
+            >
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold">
+                  CooPHuB Public Fund *
+                </Label>
+                <Select value={applyFundId} onValueChange={setApplyFundId}>
+                  <SelectTrigger
+                    aria-label="Select CooPHuB public fund"
+                    className="h-10 text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {publicFunds.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>
+                        {f.controlNumber} — {f.title} ({f.fundingType})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label className="mb-1.5 block text-xs font-semibold">
+                  Cooperative Member *
+                </Label>
+                <Select
+                  value={applyMemberName}
+                  onValueChange={setApplyMemberName}
+                >
+                  <SelectTrigger
+                    aria-label="Select applicant member"
+                    className="h-10 text-xs"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(members.length > 0
+                      ? members.map((m) => m.fullName)
+                      : ['Alhaji Musa Abdullahi', 'Hajiya Fatima Sani']
+                    ).map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label
+                  htmlFor="public-fund-amount"
+                  className="mb-1.5 block text-xs font-semibold"
+                >
+                  Requested Amount ({activeCountry.currencySymbol}) *
+                </Label>
+                <Input
+                  id="public-fund-amount"
+                  type="number"
+                  min={1000}
+                  value={applyAmount}
+                  onChange={(e) => setApplyAmount(Number(e.target.value))}
+                  className="h-10 font-mono text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label
+                  htmlFor="public-fund-purpose"
+                  className="mb-1.5 block text-xs font-semibold"
+                >
+                  Utilization Purpose *
+                </Label>
+                <Input
+                  id="public-fund-purpose"
+                  value={applyPurpose}
+                  onChange={(e) => setApplyPurpose(e.target.value)}
+                  placeholder="e.g. Solar drip irrigation kit & improved seeds"
+                  className="h-10 text-xs"
+                  required
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setApplyModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit">Submit Fund Application</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </RequirePermission>
   );

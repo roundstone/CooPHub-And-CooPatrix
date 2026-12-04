@@ -30,7 +30,10 @@ import {
 } from '@/components/ui/select';
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { formatCurrency } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_STATES_OR_REGIONS,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type CooperativeCategory,
   useKadunaDemoStore,
@@ -281,7 +284,10 @@ const WIZARD_STEPS = [
 
 export function EnumerationImportScreen() {
   const router = useRouter();
-  const { activeCountry } = useContextScopeStore();
+  const { activeCountry, activeStateId } = useContextScopeStore();
+  const activeStateName =
+    SEED_STATES_OR_REGIONS.find((s) => s.id === activeStateId)?.name ??
+    `All ${activeCountry.addressLabels.level1}s`;
   const { cooperatives, importBulkCooperatives } = useKadunaDemoStore();
 
   const [currentStep, setCurrentStep] = React.useState<1 | 2 | 3>(1);
@@ -499,7 +505,7 @@ export function EnumerationImportScreen() {
                 Target Jurisdiction
               </label>
               <div className="flex h-10 items-center rounded-lg border border-border bg-card-subtle px-3 text-xs font-medium text-foreground">
-                {activeCountry.name} ({activeCountry.isoCode}) → Kaduna State Directorate
+                {activeCountry.name} ({activeCountry.isoCode}) → {activeStateName}
               </div>
             </div>
 
@@ -723,7 +729,8 @@ export function EnumerationImportScreen() {
                     Cooperative Legal Name & Sector
                   </th>
                   <th className="px-2.5 py-3 text-start">
-                    LGA, Ward & GPS Coordinates
+                    {activeCountry.addressLabels.level2},{' '}
+                    {activeCountry.addressLabels.level3} &amp; GPS Coordinates
                   </th>
                   <th className="px-2.5 py-3 text-end">Members</th>
                   <th className="px-2.5 py-3 text-end">Share Capital</th>

@@ -31,12 +31,15 @@ import {
   StatusBadge,
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
-import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import {
+  SEED_STATES_OR_REGIONS,
+  matchesContextScope,
+  useContextScopeStore,
+} from '@/stores/use-context-scope-store';
 import {
   type KadunaCooperativeRecord,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
-import { INITIAL_STATES_OR_REGIONS } from '@/features/shared-admin/mocks/reference-config.mock';
 import { toast } from 'sonner';
 
 export function CertificationRegistryScreen() {
@@ -51,11 +54,13 @@ export function CertificationRegistryScreen() {
       cooperatives.filter(
         (c) =>
           c.registrationStage === 'Approved & Certificate Issued' &&
-          (!activeStateId ||
-            activeStateId === 'ALL' ||
-            c.stateId === activeStateId),
+          matchesContextScope(
+            c.stateId,
+            activeCountry.id,
+            activeStateId && activeStateId !== 'ALL' ? activeStateId : undefined,
+          ),
       ),
-    [cooperatives, activeStateId],
+    [cooperatives, activeCountry.id, activeStateId],
   );
 
   const filteredCertificates = React.useMemo(() => {
@@ -85,7 +90,7 @@ export function CertificationRegistryScreen() {
 
   const activeStateRecord = React.useMemo(
     () =>
-      INITIAL_STATES_OR_REGIONS.find(
+      SEED_STATES_OR_REGIONS.find(
         (s) => s.id === (selectedCoop?.stateId ?? activeStateId ?? 'NG-KD'),
       ),
     [selectedCoop?.stateId, activeStateId],
@@ -124,7 +129,7 @@ export function CertificationRegistryScreen() {
           value: selectedCoop.cooperativeType,
         },
         {
-          label: 'Jurisdiction & Ward',
+          label: `Jurisdiction & ${activeCountry.addressLabels.level3}`,
           value: `${selectedCoop.stateName} · ${selectedCoop.lgaName} · ${selectedCoop.wardName}`,
         },
         {
