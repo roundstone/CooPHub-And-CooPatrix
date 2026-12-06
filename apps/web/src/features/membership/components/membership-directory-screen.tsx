@@ -27,8 +27,18 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -58,6 +68,60 @@ import {
 } from '@/stores/use-kaduna-demo-store';
 import type { DuplicateMatchCandidate } from '@/types';
 import { toast } from 'sonner';
+
+interface KycChecklistItem {
+  id: string;
+  label: string;
+  isCompulsory: boolean;
+}
+
+function getCountryKycChecklist(countryId: string): KycChecklistItem[] {
+  const base: KycChecklistItem[] = [
+    {
+      id: 'req-app',
+      label: '1. Completed Membership Application Form',
+      isCompulsory: true,
+    },
+    {
+      id: 'req-shares',
+      label: '2. Minimum Shares Subscription & Entrance Fee Payment',
+      isCompulsory: true,
+    },
+  ];
+  if (countryId === 'KE') {
+    return [
+      ...base,
+      {
+        id: 'req-ke-id',
+        label: '3. Kenyan Huduma / National ID + KRA PIN Certificate',
+        isCompulsory: true,
+      },
+      {
+        id: 'req-ke-crb',
+        label: '4. Credit Reference Bureau (CRB) Clearance',
+        isCompulsory: false,
+      },
+    ];
+  }
+  return [
+    ...base,
+    {
+      id: 'req-ng-nin',
+      label: '3. National Identification Number (NIN) / Voter Card / Passport',
+      isCompulsory: true,
+    },
+    {
+      id: 'req-ng-bvn',
+      label: '4. Bank Verification Number (BVN) for SACCO & CooPay Settlement',
+      isCompulsory: false,
+    },
+    {
+      id: 'req-ng-payslip',
+      label: '5. Recent Employer Payslip (Institutional Stop-Order SACCOs)',
+      isCompulsory: false,
+    },
+  ];
+}
 
 export function MembershipDirectoryScreen() {
   const { hasAnyPermission } = usePermissions();
@@ -150,6 +214,54 @@ export function MembershipDirectoryScreen() {
   const handleRemoveNextOfKin = (id: string) => {
     setNextOfKinList((prev) =>
       prev.length > 1 ? prev.filter((nok) => nok.id !== id) : prev,
+    );
+  };
+
+  const [kycModalOpen, setKycModalOpen] = React.useState(false);
+  const [kycDocRef, setKycDocRef] = React.useState('');
+  const [kycVerificationNote, setKycVerificationNote] = React.useState('');
+  const [kycChecklistState, setKycChecklistState] = React.useState<
+    Record<string, boolean>
+  >({});
+
+  const openKycVerificationModal = (member: (typeof members)[number]) => {
+    const reqs = getCountryKycChecklist(activeCountry.id);
+    const initialChecks: Record<string, boolean> = {};
+    for (const req of reqs) {
+      initialChecks[req.id] = req.isCompulsory;
+    }
+    setKycChecklistState(initialChecks);
+    setKycDocRef(`KYC-${member.memberNumber}-${member.nationalIdNin.slice(-4)}`);
+    setKycVerificationNote(
+      'Physical ID and membership application form sighted and verified by Cooperative Officer.',
+    );
+    setKycModalOpen(true);
+  };
+
+  const handleConfirmKycVerification = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedMember) return;
+    const reqs = getCountryKycChecklist(activeCountry.id);
+    const missingCompulsory = reqs.filter(
+      (req) => req.isCompulsory && !kycChecklistState[req.id],
+    );
+    if (missingCompulsory.length > 0) {
+      toast.error(
+        `Confirm all compulsory ${activeCountry.name} KYC items before verifying (${missingCompulsory[0].label}).`,
+      );
+      return;
+    }
+    if (!kycDocRef.trim()) {
+      toast.error('Enter the sighted ID / KYC document reference.');
+      return;
+    }
+    verifyMemberKyc(selectedMember.id);
+    setKycModalOpen(false);
+    toast.success(
+      `KYC Verified for ${selectedMember.fullName} (${selectedMember.memberNumber})`,
+      {
+        description: `Ref ${kycDocRef.trim()} · Member is now cleared for full loan disbursements, dividends, and AGM voting.`,
+      },
     );
   };
 
@@ -1062,16 +1174,9 @@ export function MembershipDirectoryScreen() {
                               size="sm"
                               variant="secondary"
                               className="h-6 px-2 text-[11px]"
-                              onClick={() => {
-                                verifyMemberKyc(selectedMember.id);
-                                toast.success(
-                                  `KYC Verified for ${selectedMember.fullName} (${selectedMember.memberNumber})`,
-                                  {
-                                    description:
-                                      'Member is now cleared for full loan disbursements, dividends, and AGM voting.',
-                                  },
-                                );
-                              }}
+                              onClick={() =>
+                                openKycVerificationModal(selectedMember)
+                              }
                             >
                               <ShieldCheck className="me-1 h-3 w-3" />
                               Complete KYC Verification
@@ -1367,6 +1472,123 @@ export function MembershipDirectoryScreen() {
             artifact={passbookArtifact}
           />
         )}
+
+        {/* Cooperative-Assisted KYC Verification & Document Review Modal */}
+        <Dialog open={kycModalOpen} onOpenChange={setKycModalOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                Complete Member KYC Verification
+              </DialogTitle>
+              <DialogDescription>
+                Submitted and verified by the Cooperative Secretary / Officer on
+                behalf of{' '}
+                <strong className="text-foreground">
+                  {selectedMember?.fullName}
+                </strong>{' '}
+                ({selectedMember?.memberNumber}).
+              </DialogDescription>
+            </DialogHeader>
+
+            {selectedMember && (
+              <form
+                onSubmit={handleConfirmKycVerification}
+                className="space-y-4"
+              >
+                <div className="rounded-xl border border-border bg-card-subtle/40 p-3 text-xs space-y-1">
+                  <p className="font-semibold text-foreground">
+                    Captured Identity Identifiers
+                  </p>
+                  <p className="font-mono text-muted-foreground">
+                    National ID / NIN: {selectedMember.nationalIdNin} · BVN:{' '}
+                    {selectedMember.bvnMasked}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold">
+                    {activeCountry.name} Statutory KYC Checklist
+                  </Label>
+                  <div className="space-y-2 rounded-xl border border-border p-3">
+                    {getCountryKycChecklist(activeCountry.id).map((req) => (
+                      <label
+                        key={req.id}
+                        className="flex items-start justify-between gap-3 text-xs cursor-pointer"
+                      >
+                        <span className="flex items-start gap-2 text-foreground">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(kycChecklistState[req.id])}
+                            onChange={(e) =>
+                              setKycChecklistState((prev) => ({
+                                ...prev,
+                                [req.id]: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 h-4 w-4 rounded border-input accent-primary"
+                          />
+                          <span>{req.label}</span>
+                        </span>
+                        <Badge
+                          variant={req.isCompulsory ? 'success' : 'outline'}
+                          className="shrink-0 text-[10px]"
+                        >
+                          {req.isCompulsory ? 'Compulsory' : 'Optional'}
+                        </Badge>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label
+                    htmlFor="kyc-doc-ref"
+                    className="mb-1.5 block text-xs font-semibold"
+                  >
+                    Sighted ID / Document Reference *
+                  </Label>
+                  <Input
+                    id="kyc-doc-ref"
+                    value={kycDocRef}
+                    onChange={(e) => setKycDocRef(e.target.value)}
+                    placeholder="e.g. NIN-SLIP-2026-0412"
+                    className="h-9 font-mono text-xs"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <Label
+                    htmlFor="kyc-verify-note"
+                    className="mb-1.5 block text-xs font-semibold"
+                  >
+                    Officer Verification Note
+                  </Label>
+                  <Input
+                    id="kyc-verify-note"
+                    value={kycVerificationNote}
+                    onChange={(e) => setKycVerificationNote(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setKycModalOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit">
+                    <ShieldCheck className="me-1.5 h-4 w-4" />
+                    Verify &amp; Approve KYC
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </RequirePermission>
   );
