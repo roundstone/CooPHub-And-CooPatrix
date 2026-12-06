@@ -46,7 +46,11 @@ describe('Phase 4 — CooPay Intervention Grants, Eligibility, Escrow & On-Lendi
     const releaseBtns = screen.getAllByRole('button', {
       name: /Release Escrow \(2FA OTP\)/i,
     });
-    fireEvent.click(releaseBtns[0]);
+    const enabledReleaseBtn = releaseBtns.find(
+      (btn) => !btn.hasAttribute('disabled'),
+    );
+    expect(enabledReleaseBtn).toBeDefined();
+    fireEvent.click(enabledReleaseBtn!);
     fireEvent.click(screen.getByRole('button', { name: /Auto-fill code/i }));
     fireEvent.click(
       screen.getByRole('button', { name: /Verify OTP & Release Escrow Tranche/i }),
@@ -71,6 +75,35 @@ describe('Phase 4 — CooPay Intervention Grants, Eligibility, Escrow & On-Lendi
     );
     expect(
       screen.getByText(/Coopatrix SACCO Loan Ledger/i),
+    ).toBeInTheDocument();
+  });
+
+  it('requires milestone evidence verification before releasing a newly created phased escrow tranche', () => {
+    render(<CoopayDisbursementsScreen />);
+
+    fireEvent.change(screen.getByLabelText(/Intervention Program Title/i), {
+      target: { value: 'Kafanchan Ginger Processing Escrow' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Launch Fund/i }));
+
+    fireEvent.click(
+      screen.getByRole('tab', { name: /Phased Escrow Tranches/i }),
+    );
+
+    // Newly created tranches are awaiting milestone evidence, so their release buttons are disabled
+    const submitEvidenceBtns = screen.getAllByRole('button', {
+      name: /Submit Milestone Evidence/i,
+    });
+    expect(submitEvidenceBtns.length).toBeGreaterThan(0);
+
+    fireEvent.click(submitEvidenceBtns[0]);
+    fireEvent.change(screen.getByLabelText(/Inspection \/ Delivery Reference/i), {
+      target: { value: 'CAO-INSP-KD-2026-99' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Verify Milestone/i }));
+
+    expect(
+      screen.getByText(/Milestone Verified \(CAO-INSP-KD-2026-99\)/i),
     ).toBeInTheDocument();
   });
 });

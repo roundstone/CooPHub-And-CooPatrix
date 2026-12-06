@@ -3,8 +3,15 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { usePermissions } from '@/lib/permissions/use-permissions';
+import type { PermissionKey } from '@/types';
 
-const ADMIN_NAV_LINKS = [
+const ADMIN_NAV_LINKS: Array<{
+  href: string;
+  label: string;
+  exact: boolean;
+  permission?: PermissionKey;
+}> = [
   {
     href: '/admin/users',
     label: 'Users & Maker-Checker',
@@ -45,6 +52,12 @@ const ADMIN_NAV_LINKS = [
     label: 'Configurable Thresholds',
     exact: false,
   },
+  {
+    href: '/coophub/enumeration/field-builder',
+    label: 'Questionnaire Field Builder',
+    exact: false,
+    permission: 'enumeration.field_builder.manage',
+  },
 ];
 
 /**
@@ -54,6 +67,11 @@ const ADMIN_NAV_LINKS = [
  */
 export function AdminSectionNav() {
   const pathname = usePathname();
+  const { hasPermission } = usePermissions();
+
+  const visibleLinks = ADMIN_NAV_LINKS.filter(
+    (item) => !item.permission || hasPermission(item.permission),
+  );
 
   return (
     <nav
@@ -61,7 +79,7 @@ export function AdminSectionNav() {
       className="mb-6 border-b border-border overflow-x-auto"
     >
       <ul className="flex items-center gap-6 min-w-max">
-        {ADMIN_NAV_LINKS.map((item) => {
+        {visibleLinks.map((item) => {
           const isActive = item.exact
             ? pathname === item.href
             : pathname === item.href ||

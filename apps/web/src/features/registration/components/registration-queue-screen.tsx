@@ -153,8 +153,8 @@ function buildWorkflowTimeline(
 }
 
 export function RegistrationQueueScreen() {
-  const { hasPermission } = usePermissions();
-  const canApply = hasPermission('registration.apply');
+  const { hasPermission, hasAnyPermission } = usePermissions();
+  const canApply = hasAnyPermission(['registration.apply', 'enumeration.entry']);
   const canReviewCao = hasPermission('registration.review.cao');
   const canReviewDirector = hasPermission('registration.review.director');
   const {

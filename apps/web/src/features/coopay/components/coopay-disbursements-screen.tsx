@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Coins,
+  FileCheck2,
   Landmark,
   Layers,
   Lock,
@@ -21,6 +22,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   Unlock,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -50,6 +52,7 @@ import {
   StatusBadge,
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
+import { useAuthStore } from '@/stores/use-auth-store';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import {
   matchesContextScope,
@@ -182,7 +185,19 @@ interface EscrowTranche {
   percentage: number;
   amountNaira: number;
   status: 'Released' | 'Held in Escrow — Milestone Pending';
+  evidenceSubmitted?: boolean;
+  evidenceReference?: string;
+  evidenceNote?: string;
+  evidenceSubmittedBy?: string;
+  evidenceSubmittedAt?: string;
+  releasedBy?: string;
   releasedAt?: string;
+}
+
+interface DraftTrancheInput {
+  id: string;
+  percentage: number;
+  milestoneLabel: string;
 }
 
 const INITIAL_PROGRAMS: InterventionProgram[] = [
@@ -222,6 +237,12 @@ const INITIAL_TRANCHES: EscrowTranche[] = [
     percentage: 40,
     amountNaira: 10000000,
     status: 'Released',
+    evidenceSubmitted: true,
+    evidenceReference: 'KYC-PROFORMA-KD-2026-011',
+    evidenceNote: 'Initial KYC & agro-input pro-forma invoice verified.',
+    evidenceSubmittedBy: 'Mallam Musa Abdullahi (Area Officer)',
+    evidenceSubmittedAt: '2026-11-25T15:30:00Z',
+    releasedBy: 'Dr. Hauwa Bello (Grant Desk Officer)',
     releasedAt: '2026-11-26T10:00:00Z',
   },
   {
@@ -233,6 +254,11 @@ const INITIAL_TRANCHES: EscrowTranche[] = [
     percentage: 35,
     amountNaira: 8750000,
     status: 'Held in Escrow — Milestone Pending',
+    evidenceSubmitted: true,
+    evidenceReference: 'CAO-INSP-KD-2026-084',
+    evidenceNote: 'Area Officer dry-season planting field inspection verified.',
+    evidenceSubmittedBy: 'Mallam Musa Abdullahi (Area Officer)',
+    evidenceSubmittedAt: '2026-12-01T11:20:00Z',
   },
   {
     id: 'TR-3',
@@ -243,11 +269,13 @@ const INITIAL_TRANCHES: EscrowTranche[] = [
     percentage: 25,
     amountNaira: 6250000,
     status: 'Held in Escrow — Milestone Pending',
+    evidenceSubmitted: false,
   },
 ];
 
 export function CoopayDisbursementsScreen() {
   const { hasPermission } = usePermissions();
+  const user = useAuthStore((s) => s.user);
   const canManageFunds = hasPermission('coopay.disbursements.manage');
   const canReleaseEscrow = hasPermission('coopay.escrow.release');
   const { activeCountry, activeStateId } = useContextScopeStore();
@@ -379,32 +407,169 @@ export function CoopayDisbursementsScreen() {
     setRepayingObligationId(null);
   };
 
-  // New Fund Form
+  // New Fund Form + Phased Escrow Tranche Builder (CP-13)
   const [newTitle, setNewTitle] = React.useState('');
   const [newModel, setNewModel] = React.useState<InterventionModel>(
     'Revolving Intervention Grant',
   );
   const [newPool, setNewPool] = React.useState('50000000');
+  const [payoutPlanMode, setPayoutPlanMode] = React.useState<
+    'PHASED' | 'EN_BLOC'
+  >('PHASED');
+  const [selectedRecipientCoopId, setSelectedRecipientCoopId] =
+    React.useState<string>(cooperatives[0]?.id ?? '');
+  const [draftTranches, setDraftTranches] = React.useState<DraftTrancheInput[]>([
+    {
+      id: 'dt-1',
+      percentage: 40,
+      milestoneLabel: 'Initial Procurement & KYC Verification',
+    },
+    {
+      id: 'dt-2',
+      percentage: 35,
+      milestoneLabel: 'Mid-Cycle Field Inspection Sign-Off',
+    },
+    {
+      id: 'dt-3',
+      percentage: 25,
+      milestoneLabel: 'Final Delivery & Outcome Report',
+    },
+  ]);
+
+  // Milestone Evidence Gate State
+  const [evidenceTrancheId, setEvidenceTrancheId] = React.useState<
+    string | null
+  >(null);
+  const [evidenceRefInput, setEvidenceRefInput] = React.useState('');
+  const [evidenceNoteInput, setEvidenceNoteInput] = React.useState('');
+
+  React.useEffect(() => {
+    if (
+      cooperatives.length > 0 &&
+      !cooperatives.some((c) => c.id === selectedRecipientCoopId)
+    ) {
+      setSelectedRecipientCoopId(cooperatives[0].id);
+    }
+  }, [cooperatives, selectedRecipientCoopId]);
+
+  const draftTrancheSum = draftTranches.reduce(
+    (sum, item) => sum + (Number(item.percentage) || 0),
+    0,
+  );
 
   const handleCreateProgram = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim()) {
+      toast.error('Enter an Intervention Program Title.');
+      return;
+    }
+    const poolAmount = Math.max(0, Number(newPool) || 50000000);
+    if (payoutPlanMode === 'PHASED') {
+      if (draftTrancheSum !== 100) {
+        toast.error(
+          `Phased tranche percentages must total 100% (currently ${draftTrancheSum}%).`,
+        );
+        return;
+      }
+      if (draftTranches.some((t) => !t.milestoneLabel.trim())) {
+        toast.error('Enter a milestone description for every tranche.');
+        return;
+      }
+    }
+
+    const nextSeq = programs.length + 1;
+    const controlNumber = `FND-${activeCountry.isoCode}-2026-${String(nextSeq).padStart(3, '0')}`;
     const created: InterventionProgram = {
-      id: `PRG-KD-0${programs.length + 1}`,
-      controlNumber: `FND-NG-KD-2026-00${programs.length + 1}`,
+      id: `PRG-${nextSeq}-${Date.now()}`,
+      controlNumber,
       title: newTitle.trim(),
       funderName: 'State Cooperative Intervention Treasury',
       model: newModel,
-      totalPoolNaira: Number(newPool) || 50000000,
+      totalPoolNaira: poolAmount,
       interestRatePercent:
         newModel === 'Revolving Intervention Grant' ? 5 : 0,
       minRating: 'Grade B',
       qualifyingCutoffYear: 2025,
       status: 'Active Escrow',
     };
+
+    const recipientCoop =
+      cooperatives.find((c) => c.id === selectedRecipientCoopId) ??
+      cooperatives[0];
+    const recipientName =
+      recipientCoop?.name ?? 'Assigned Cooperative Recipient';
+
+    const generatedTranches: EscrowTranche[] =
+      payoutPlanMode === 'EN_BLOC'
+        ? [
+            {
+              id: `TR-${Date.now()}-1`,
+              programControlNumber: controlNumber,
+              cooperativeName: recipientName,
+              trancheNumber: 1,
+              milestoneLabel: '100% En-Bloc Single Release',
+              percentage: 100,
+              amountNaira: poolAmount,
+              status: 'Held in Escrow — Milestone Pending',
+              evidenceSubmitted: false,
+            },
+          ]
+        : draftTranches.map((dt, idx) => ({
+            id: `TR-${Date.now()}-${idx + 1}`,
+            programControlNumber: controlNumber,
+            cooperativeName: recipientName,
+            trancheNumber: idx + 1,
+            milestoneLabel: `${dt.percentage}% ${dt.milestoneLabel.trim()}`,
+            percentage: dt.percentage,
+            amountNaira: Math.round((poolAmount * dt.percentage) / 100),
+            status: 'Held in Escrow — Milestone Pending',
+            evidenceSubmitted: false,
+          }));
+
     setPrograms((prev) => [created, ...prev]);
+    setTranches((prev) => [...generatedTranches, ...prev]);
     setNewTitle('');
-    toast.success(`Created ${created.model} (${created.controlNumber})`);
+    toast.success(
+      `Created ${created.model} (${created.controlNumber}) with ${generatedTranches.length} escrow tranche(s).`,
+    );
+  };
+
+  const openEvidenceDialog = (tr: EscrowTranche) => {
+    setEvidenceTrancheId(tr.id);
+    setEvidenceRefInput(
+      tr.evidenceReference ??
+        `CAO-INSP-${activeCountry.isoCode}-${new Date().getFullYear()}-${String(tr.trancheNumber).padStart(2, '0')}`,
+    );
+    setEvidenceNoteInput(
+      tr.evidenceNote ?? `Verified completion of: ${tr.milestoneLabel}`,
+    );
+  };
+
+  const handleSubmitMilestoneEvidence = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!evidenceTrancheId) return;
+    if (!evidenceRefInput.trim() || !evidenceNoteInput.trim()) {
+      toast.error('Provide both an inspection reference and verification note.');
+      return;
+    }
+    setTranches((prev) =>
+      prev.map((t) =>
+        t.id === evidenceTrancheId
+          ? {
+              ...t,
+              evidenceSubmitted: true,
+              evidenceReference: evidenceRefInput.trim(),
+              evidenceNote: evidenceNoteInput.trim(),
+              evidenceSubmittedBy: `${user.fullName} (${user.roleLabel})`,
+              evidenceSubmittedAt: new Date().toISOString(),
+            }
+          : t,
+      ),
+    );
+    toast.success(
+      'Milestone evidence & inspection sign-off recorded. Tranche is now eligible for 2FA OTP release.',
+    );
+    setEvidenceTrancheId(null);
   };
 
   const handleReleaseTranche = () => {
@@ -415,6 +580,7 @@ export function CoopayDisbursementsScreen() {
           ? {
               ...t,
               status: 'Released',
+              releasedBy: `${user.fullName} (${user.roleLabel})`,
               releasedAt: new Date().toISOString(),
             }
           : t,
@@ -549,59 +715,229 @@ export function CoopayDisbursementsScreen() {
                 {canManageFunds && (
                   <form
                     onSubmit={handleCreateProgram}
-                    className="grid grid-cols-1 gap-3 rounded-xl border border-dashed border-border p-4 sm:grid-cols-12 sm:items-end"
+                    className="space-y-4 rounded-xl border border-dashed border-border p-4"
                   >
-                    <div className="sm:col-span-5 space-y-1">
-                      <Label htmlFor="new-fund-title">
-                        Intervention Program Title *
-                      </Label>
-                      <Input
-                        id="new-fund-title"
-                        value={newTitle}
-                        onChange={(e) => setNewTitle(e.target.value)}
-                        placeholder="e.g. Kaduna Maize Silo Revolving Facility"
-                        className="h-9 text-xs"
-                      />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+                      <div className="sm:col-span-5 space-y-1">
+                        <Label htmlFor="new-fund-title">
+                          Intervention Program Title *
+                        </Label>
+                        <Input
+                          id="new-fund-title"
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          placeholder="e.g. Kaduna Maize Silo Revolving Facility"
+                          className="h-9 text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-3 space-y-1">
+                        <Label htmlFor="new-fund-model">Treatment Model</Label>
+                        <Select
+                          value={newModel}
+                          onValueChange={(v) =>
+                            setNewModel(v as InterventionModel)
+                          }
+                        >
+                          <SelectTrigger id="new-fund-model" className="h-9 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Revolving Intervention Grant">
+                              Revolving Grant (With Repayments)
+                            </SelectItem>
+                            <SelectItem value="Direct Non-Repayable Grant">
+                              Direct Grant (Milestone Reporting)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label htmlFor="new-fund-pool">
+                          Pool ({activeCountry.currencySymbol})
+                        </Label>
+                        <Input
+                          id="new-fund-pool"
+                          type="number"
+                          value={newPool}
+                          onChange={(e) => setNewPool(e.target.value)}
+                          className="h-9 font-mono text-xs"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Button type="submit" size="sm" className="w-full h-9">
+                          <Plus className="me-1 h-3.5 w-3.5" />
+                          Launch Fund
+                        </Button>
+                      </div>
                     </div>
-                    <div className="sm:col-span-3 space-y-1">
-                      <Label htmlFor="new-fund-model">Treatment Model</Label>
-                      <Select
-                        value={newModel}
-                        onValueChange={(v) =>
-                          setNewModel(v as InterventionModel)
-                        }
-                      >
-                        <SelectTrigger id="new-fund-model" className="h-9 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Revolving Intervention Grant">
-                            Revolving Grant (With Repayments)
-                          </SelectItem>
-                          <SelectItem value="Direct Non-Repayable Grant">
-                            Direct Grant (Milestone Reporting)
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+
+                    <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-12">
+                      <div className="sm:col-span-5 space-y-1">
+                        <Label htmlFor="new-fund-recipient">
+                          Primary Recipient Cooperative
+                        </Label>
+                        <Select
+                          value={selectedRecipientCoopId}
+                          onValueChange={setSelectedRecipientCoopId}
+                        >
+                          <SelectTrigger
+                            id="new-fund-recipient"
+                            aria-label="Primary Recipient Cooperative"
+                            className="h-9 text-xs"
+                          >
+                            <SelectValue placeholder="Select cooperative" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {cooperatives.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-4 space-y-1">
+                        <Label htmlFor="new-fund-payout-mode">
+                          Escrow Payout Plan
+                        </Label>
+                        <Select
+                          value={payoutPlanMode}
+                          onValueChange={(v) =>
+                            setPayoutPlanMode(v as 'PHASED' | 'EN_BLOC')
+                          }
+                        >
+                          <SelectTrigger
+                            id="new-fund-payout-mode"
+                            aria-label="Escrow Payout Plan"
+                            className="h-9 text-xs"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="PHASED">
+                              Custom Phased Escrow Tranches
+                            </SelectItem>
+                            <SelectItem value="EN_BLOC">
+                              En-Bloc (100% Single Release)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="sm:col-span-3 flex items-end justify-end">
+                        {payoutPlanMode === 'PHASED' && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 text-xs"
+                            onClick={() =>
+                              setDraftTranches((prev) => [
+                                ...prev,
+                                {
+                                  id: `dt-${Date.now()}`,
+                                  percentage: 0,
+                                  milestoneLabel: `Milestone #${prev.length + 1} Verification`,
+                                },
+                              ])
+                            }
+                          >
+                            <Plus className="me-1 h-3.5 w-3.5" />
+                            Add Tranche
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="sm:col-span-2 space-y-1">
-                      <Label htmlFor="new-fund-pool">
-                        Pool ({activeCountry.currencySymbol})
-                      </Label>
-                      <Input
-                        id="new-fund-pool"
-                        type="number"
-                        value={newPool}
-                        onChange={(e) => setNewPool(e.target.value)}
-                        className="h-9 font-mono text-xs"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Button type="submit" size="sm" className="w-full h-9">
-                        <Plus className="me-1 h-3.5 w-3.5" />
-                        Launch Fund
-                      </Button>
-                    </div>
+
+                    {payoutPlanMode === 'PHASED' && (
+                      <div className="space-y-2 rounded-lg border border-border bg-card-subtle/40 p-3">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-semibold text-foreground">
+                            Phased Escrow Tranche Schedule
+                          </span>
+                          <span
+                            className={`font-mono font-bold ${
+                              draftTrancheSum === 100
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-destructive'
+                            }`}
+                          >
+                            Total: {draftTrancheSum}% (must equal 100%)
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {draftTranches.map((dt, idx) => (
+                            <div
+                              key={dt.id}
+                              className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-center"
+                            >
+                              <span className="sm:col-span-2 font-mono text-[11px] font-semibold text-primary">
+                                Tranche #{idx + 1}
+                              </span>
+                              <div className="sm:col-span-2">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={100}
+                                  aria-label={`Tranche ${idx + 1} percentage`}
+                                  value={dt.percentage}
+                                  onChange={(e) => {
+                                    const val = Math.max(
+                                      0,
+                                      Math.min(100, Number(e.target.value) || 0),
+                                    );
+                                    setDraftTranches((prev) =>
+                                      prev.map((item) =>
+                                        item.id === dt.id
+                                          ? { ...item, percentage: val }
+                                          : item,
+                                      ),
+                                    );
+                                  }}
+                                  className="h-8 font-mono text-xs"
+                                />
+                              </div>
+                              <div className="sm:col-span-7">
+                                <Input
+                                  aria-label={`Tranche ${idx + 1} milestone`}
+                                  value={dt.milestoneLabel}
+                                  onChange={(e) =>
+                                    setDraftTranches((prev) =>
+                                      prev.map((item) =>
+                                        item.id === dt.id
+                                          ? {
+                                              ...item,
+                                              milestoneLabel: e.target.value,
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                  placeholder="Milestone requirement before release"
+                                  className="h-8 text-xs"
+                                />
+                              </div>
+                              <div className="sm:col-span-1 flex justify-end">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  disabled={draftTranches.length <= 1}
+                                  aria-label={`Remove Tranche ${idx + 1}`}
+                                  onClick={() =>
+                                    setDraftTranches((prev) =>
+                                      prev.filter((item) => item.id !== dt.id),
+                                    )
+                                  }
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </form>
                 )}
 
@@ -719,12 +1055,13 @@ export function CoopayDisbursementsScreen() {
               <div className="space-y-3">
                 {tranches.map((tr) => {
                   const isReleased = tr.status === 'Released';
+                  const hasEvidence = Boolean(tr.evidenceSubmitted);
                   return (
                     <div
                       key={tr.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card-subtle/30 p-4"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono font-bold text-primary">
                             Tranche #{tr.trancheNumber} ({tr.percentage}%)
@@ -736,9 +1073,29 @@ export function CoopayDisbursementsScreen() {
                         <p className="text-[11px] text-muted-foreground">
                           {tr.cooperativeName} · Control: {tr.programControlNumber}
                         </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <StatusBadge
+                            label={
+                              hasEvidence
+                                ? `Milestone Verified (${tr.evidenceReference ?? 'Filed'})`
+                                : 'Awaiting Milestone Evidence'
+                            }
+                            tone={hasEvidence ? 'success' : 'locked'}
+                          />
+                          {tr.evidenceNote && (
+                            <span className="text-muted-foreground">
+                              {tr.evidenceNote}
+                            </span>
+                          )}
+                          {isReleased && tr.releasedBy && (
+                            <span className="text-muted-foreground">
+                              · Released by {tr.releasedBy}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <span className="font-mono font-bold text-foreground">
                           {formatCurrency(
                             tr.amountNaira,
@@ -747,18 +1104,49 @@ export function CoopayDisbursementsScreen() {
                           )}
                         </span>
                         <StatusBadge
-                          label={tr.status}
+                          label={
+                            isReleased
+                              ? 'Released'
+                              : hasEvidence
+                                ? 'Held in Escrow — Ready for 2FA Release'
+                                : 'Held in Escrow — Milestone Pending'
+                          }
                           tone={isReleased ? 'success' : 'warning'}
                         />
+                        {!isReleased &&
+                          !hasEvidence &&
+                          (canManageFunds || canReleaseEscrow) && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openEvidenceDialog(tr)}
+                            >
+                              <FileCheck2 className="me-1.5 h-3.5 w-3.5" />
+                              Submit Milestone Evidence
+                            </Button>
+                          )}
                         {!isReleased && canReleaseEscrow && (
                           <Button
                             type="button"
                             size="sm"
+                            disabled={!hasEvidence}
+                            title={
+                              !hasEvidence
+                                ? 'Submit milestone evidence / field inspection sign-off first'
+                                : 'Verify OTP & release escrow tranche'
+                            }
                             onClick={() => setPendingEscrowTrancheId(tr.id)}
                           >
                             <Unlock className="me-1.5 h-3.5 w-3.5" />
                             Release Escrow (2FA OTP)
                           </Button>
+                        )}
+                        {!isReleased && hasEvidence && !canReleaseEscrow && (
+                          <StatusBadge
+                            label="Awaiting Grant Desk Officer (2FA Release)"
+                            tone="info"
+                          />
                         )}
                       </div>
                     </div>
@@ -1170,6 +1558,68 @@ export function CoopayDisbursementsScreen() {
                 </DialogFooter>
               </form>
             )}
+          </DialogContent>
+        </Dialog>
+
+        {/* Milestone Evidence & Field Inspection Sign-Off Dialog */}
+        <Dialog
+          open={Boolean(evidenceTrancheId)}
+          onOpenChange={(open) => !open && setEvidenceTrancheId(null)}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Submit Milestone Evidence &amp; Inspection Sign-Off</DialogTitle>
+              <DialogDescription>
+                Record the field inspection report or delivery proof required before this escrow tranche can be unlocked via 2FA OTP.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSubmitMilestoneEvidence} className="space-y-4">
+              <div>
+                <Label
+                  htmlFor="milestone-evidence-ref"
+                  className="mb-1.5 block text-xs font-semibold"
+                >
+                  Inspection / Delivery Reference *
+                </Label>
+                <Input
+                  id="milestone-evidence-ref"
+                  value={evidenceRefInput}
+                  onChange={(e) => setEvidenceRefInput(e.target.value)}
+                  placeholder="e.g. CAO-INSP-NG-2026-03"
+                  className="h-10 font-mono text-xs"
+                  required
+                />
+              </div>
+              <div>
+                <Label
+                  htmlFor="milestone-evidence-note"
+                  className="mb-1.5 block text-xs font-semibold"
+                >
+                  Verification Note *
+                </Label>
+                <Input
+                  id="milestone-evidence-note"
+                  value={evidenceNoteInput}
+                  onChange={(e) => setEvidenceNoteInput(e.target.value)}
+                  placeholder="Confirm milestone deliverables inspected and approved"
+                  className="h-10 text-xs"
+                  required
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEvidenceTrancheId(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit">
+                  <FileCheck2 className="me-1.5 h-3.5 w-3.5" />
+                  Verify Milestone
+                </Button>
+              </DialogFooter>
+            </form>
           </DialogContent>
         </Dialog>
       </div>

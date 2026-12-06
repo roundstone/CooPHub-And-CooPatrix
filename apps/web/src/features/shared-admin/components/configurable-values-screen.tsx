@@ -584,6 +584,120 @@ export function ConfigurableValuesScreen() {
           );
         })}
 
+
+        {/* 4. Statutory Fee / Levy Categories (CooPay Dropdown Management) */}
+        <Card id="statutory-fee-categories">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="text-base">
+                4. Statutory Fee / Levy Categories (CooPay)
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Manage the fee and levy categories available when issuing CooPay
+                invoices, including default assessment amounts and billing
+                frequency.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={openAddCategoryDialog}
+              className="shrink-0"
+            >
+              <Plus className="me-1.5 h-3.5 w-3.5" />
+              Add Fee / Levy Category
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs text-muted-foreground">
+                    <th className="py-2.5 pe-4 text-start font-medium">
+                      Category Name
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      Default Amount ({activeCountry.currencySymbol})
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">
+                      Frequency
+                    </th>
+                    <th className="py-2.5 px-3 text-start font-medium">Status</th>
+                    <th className="py-2.5 ps-3 text-end font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {statutoryFeeCategories.map((cat) => (
+                    <tr key={cat.id} className="align-middle">
+                      <td className="py-3 pe-4 text-xs font-semibold text-foreground">
+                        {cat.name}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs tabular-nums text-foreground">
+                        {formatCurrency(
+                          cat.defaultAmount,
+                          activeCountry.currencySymbol,
+                          0,
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-xs text-muted-foreground">
+                        {cat.frequency}
+                      </td>
+                      <td className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateStatutoryFeeCategory(cat.id, {
+                              isActive: !cat.isActive,
+                            });
+                            toast.success(
+                              `${cat.name} marked as ${!cat.isActive ? 'Active' : 'Inactive'}.`,
+                            );
+                          }}
+                          className="cursor-pointer"
+                        >
+                          {cat.isActive ? (
+                            <Badge variant="success">Active</Badge>
+                          ) : (
+                            <Badge variant="outline">Inactive</Badge>
+                          )}
+                        </button>
+                      </td>
+                      <td className="py-3 ps-3 text-end">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={() => openEditCategoryDialog(cat)}
+                          >
+                            <Pencil className="me-1 h-3 w-3" />
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-label={`Delete ${cat.name}`}
+                            className="h-8 text-xs text-destructive hover:text-destructive"
+                            disabled={statutoryFeeCategories.length <= 1}
+                            onClick={() => {
+                              deleteStatutoryFeeCategory(cat.id);
+                              toast.success(`Removed "${cat.name}".`);
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="text-xs text-muted-foreground">
             Last updated by{' '}
@@ -610,119 +724,6 @@ export function ConfigurableValuesScreen() {
           </div>
         </div>
       </form>
-
-      {/* 4. Statutory Fee / Levy Categories (CooPay Dropdown Management) */}
-      <Card id="statutory-fee-categories">
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle className="text-base">
-              4. Statutory Fee / Levy Categories (CooPay)
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Manage the fee and levy categories available when issuing CooPay
-              invoices, including default assessment amounts and billing
-              frequency.
-            </CardDescription>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={openAddCategoryDialog}
-            className="shrink-0"
-          >
-            <Plus className="me-1.5 h-3.5 w-3.5" />
-            Add Fee / Levy Category
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-muted-foreground">
-                  <th className="py-2.5 pe-4 text-start font-medium">
-                    Category Name
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">
-                    Default Amount ({activeCountry.currencySymbol})
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">
-                    Frequency
-                  </th>
-                  <th className="py-2.5 px-3 text-start font-medium">Status</th>
-                  <th className="py-2.5 ps-3 text-end font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {statutoryFeeCategories.map((cat) => (
-                  <tr key={cat.id} className="align-middle">
-                    <td className="py-3 pe-4 text-xs font-semibold text-foreground">
-                      {cat.name}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs tabular-nums text-foreground">
-                      {formatCurrency(
-                        cat.defaultAmount,
-                        activeCountry.currencySymbol,
-                        0,
-                      )}
-                    </td>
-                    <td className="py-3 px-3 text-xs text-muted-foreground">
-                      {cat.frequency}
-                    </td>
-                    <td className="py-3 px-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          updateStatutoryFeeCategory(cat.id, {
-                            isActive: !cat.isActive,
-                          });
-                          toast.success(
-                            `${cat.name} marked as ${!cat.isActive ? 'Active' : 'Inactive'}.`,
-                          );
-                        }}
-                        className="cursor-pointer"
-                      >
-                        {cat.isActive ? (
-                          <Badge variant="success">Active</Badge>
-                        ) : (
-                          <Badge variant="outline">Inactive</Badge>
-                        )}
-                      </button>
-                    </td>
-                    <td className="py-3 ps-3 text-end">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 text-xs"
-                          onClick={() => openEditCategoryDialog(cat)}
-                        >
-                          <Pencil className="me-1 h-3 w-3" />
-                          Edit
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          aria-label={`Delete ${cat.name}`}
-                          className="h-8 text-xs text-destructive hover:text-destructive"
-                          disabled={statutoryFeeCategories.length <= 1}
-                          onClick={() => {
-                            deleteStatutoryFeeCategory(cat.id);
-                            toast.success(`Removed "${cat.name}".`);
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
 
       <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
         <DialogContent>

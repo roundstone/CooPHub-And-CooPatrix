@@ -38,6 +38,7 @@ import {
   StatusBadge,
 } from '@/components/shared';
 import { formatDisplayDate } from '@/lib/utils/formatters';
+import { usePermissions } from '@/lib/permissions/use-permissions';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import { toast } from 'sonner';
 
@@ -50,6 +51,8 @@ interface DispatchRecord {
 }
 
 export function EnumerationDistributionScreen() {
+  const { hasPermission } = usePermissions();
+  const canManageFieldBuilder = hasPermission('enumeration.field_builder.manage');
   const { activeCountry, activeStateId } = useContextScopeStore();
   const [channel, setChannel] = React.useState<'Email' | 'WhatsApp'>('WhatsApp');
   const [recipient, setRecipient] = React.useState('+234 803 701 4410');
@@ -141,12 +144,14 @@ export function EnumerationDistributionScreen() {
           statusTone="success"
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/coophub/enumeration/field-builder">
-                  <Sliders className="me-1.5 h-3.5 w-3.5" />
-                  Field Builder
-                </Link>
-              </Button>
+              {canManageFieldBuilder && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/coophub/enumeration/field-builder">
+                    <Sliders className="me-1.5 h-3.5 w-3.5" />
+                    Field Builder
+                  </Link>
+                </Button>
+              )}
               <Button asChild variant="outline" size="sm">
                 <Link href="/coophub/enumeration">
                   <ArrowLeft className="me-1.5 h-3.5 w-3.5" />

@@ -159,6 +159,32 @@ export function ErrorRetryState({
 /**
  * 5. NO-ACCESS STATE — Shown when a link is opened without RBAC or geographic permission (SH-03, Section 8)
  */
+function formatPrivilegeLabel(raw?: string): string {
+  if (!raw) return '';
+  const labels: Record<string, string> = {
+    'enumeration.field_builder.manage': 'Questionnaire Schema Management',
+    'admin.configs.manage': 'Statutory Thresholds & Configuration',
+    'admin.users.manage': 'User Account Administration',
+    'admin.roles.manage': 'Roles & Privilege Matrix',
+  };
+  return raw
+    .split(' or ')
+    .map((part) => {
+      const trimmed = part.trim();
+      if (labels[trimmed]) return labels[trimmed];
+      return trimmed
+        .split('.')
+        .map((seg) =>
+          seg
+            .split('_')
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' '),
+        )
+        .join(' › ');
+    })
+    .join(' or ');
+}
+
 export function NoAccessState({
   requiredRoleOrPermission,
   onSwitchPersona,
@@ -167,6 +193,7 @@ export function NoAccessState({
   onSwitchPersona?: () => void;
 }) {
   const { user } = usePermissions();
+  const readablePrivilege = formatPrivilegeLabel(requiredRoleOrPermission);
 
   return (
     <Card className="flex flex-col items-center justify-center border-[var(--status-locked-border)] bg-card p-10 text-center">
@@ -179,8 +206,8 @@ export function NoAccessState({
       <p className="mt-1 max-w-lg text-sm text-muted-foreground">
         You are currently signed in as{' '}
         <span className="font-medium text-foreground">{user.roleLabel}</span>.
-        {requiredRoleOrPermission
-          ? ` This screen requires "${requiredRoleOrPermission}" privileges.`
+        {readablePrivilege
+          ? ` This screen requires ${readablePrivilege} privileges.`
           : ' Your active role does not have permission to view this screen.'}
       </p>
       {onSwitchPersona && (

@@ -52,6 +52,7 @@ import {
 export function EnumerationRegisterScreen() {
   const { hasPermission } = usePermissions();
   const canCreateEntry = hasPermission('enumeration.entry');
+  const canManageFieldBuilder = hasPermission('enumeration.field_builder.manage');
   const {
     activeCountry,
     activeStateId,
@@ -176,18 +177,22 @@ export function EnumerationRegisterScreen() {
         statusLabel={`${filteredCooperatives.length} Societies in Scope`}
         statusTone="success"
         actions={
-          canCreateEntry ? (
+          canCreateEntry || canManageFieldBuilder ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/coophub/enumeration/field-builder">
-                  Field Builder
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/coophub/enumeration/distribution">
-                  Distribute Form
-                </Link>
-              </Button>
+              {canManageFieldBuilder && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/coophub/enumeration/field-builder">
+                    Field Builder
+                  </Link>
+                </Button>
+              )}
+              {canCreateEntry && (
+                <>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/coophub/enumeration/distribution">
+                      Distribute Form
+                    </Link>
+                  </Button>
               <Button asChild variant="outline" size="sm">
                 <Link href="/coophub/enumeration/workbench">
                   <ShieldCheck className="me-1.5 h-4 w-4 text-primary" />
@@ -200,12 +205,14 @@ export function EnumerationRegisterScreen() {
                   Bulk Excel / CSV Import
                 </Link>
               </Button>
-              <Button asChild size="sm">
-                <Link href="/coophub/enumeration/questionnaire">
-                  <Plus className="me-1.5 h-4 w-4" />
-                  Capture Field Questionnaire
-                </Link>
-              </Button>
+                  <Button asChild size="sm">
+                    <Link href="/coophub/enumeration/questionnaire">
+                      <Plus className="me-1.5 h-4 w-4" />
+                      Capture Field Questionnaire
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           ) : undefined
         }

@@ -66,6 +66,7 @@ const SYSTEM_ADMIN_PERMISSIONS: PermissionKey[] = [
   'admin.configs.manage',
   'admin.languages.manage',
   'admin.help.author',
+  'enumeration.field_builder.manage',
   'reports.build',
   'reports.export',
 ];
