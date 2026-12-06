@@ -66,11 +66,11 @@ export function SignInScreen() {
       label: 'Cooperative Operator',
       subtitle: 'Coopatrix ERP',
     },
-    {
-      role: 'COOPERATOR' as const,
-      label: 'Cooperative Member',
-      subtitle: 'Member Portal',
-    },
+    // {
+    //   role: 'COOPERATOR' as const,
+    //   label: 'Cooperative Member',
+    //   subtitle: 'Member Portal',
+    // },
   ];
 
   const handleSelectRoleGroup = (
