@@ -19,9 +19,12 @@ import {
   FileSpreadsheet,
   Play,
   Printer,
+  Search,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -44,6 +47,7 @@ import {
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
+import { AddStaffPayrollForm } from './add-staff-payroll-form';
 
 export function HrPayrollScreen() {
   const { hasPermission } = usePermissions();
@@ -54,6 +58,8 @@ export function HrPayrollScreen() {
     goldenCooperativeId,
     payrollMonthLabel,
     staffPayroll,
+    payrollStatutoryConfig,
+    addStaffPayrollRecord,
     runMonthlyPayroll,
   } = useKadunaDemoStore();
 
@@ -69,6 +75,28 @@ export function HrPayrollScreen() {
     staffPayroll[0]?.id ?? '',
   );
   const [payslipModalOpen, setPayslipModalOpen] = React.useState(false);
+  const [showAddStaffForm, setShowAddStaffForm] = React.useState(false);
+  const [staffSearch, setStaffSearch] = React.useState('');
+  const [departmentFilter, setDepartmentFilter] = React.useState('ALL');
+
+  const departments = React.useMemo(
+    () => Array.from(new Set(staffPayroll.map((s) => s.department))),
+    [staffPayroll],
+  );
+  const filteredStaff = React.useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    return staffPayroll.filter((s) => {
+      if (departmentFilter !== 'ALL' && s.department !== departmentFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        s.fullName.toLowerCase().includes(q) ||
+        s.staffNumber.toLowerCase().includes(q) ||
+        s.roleTitle.toLowerCase().includes(q)
+      );
+    });
+  }, [staffPayroll, staffSearch, departmentFilter]);
 
   const selectedStaff: KadunaStaffPayrollRecord | undefined = React.useMemo(
     () =>
@@ -201,6 +229,18 @@ export function HrPayrollScreen() {
               </Select>
 
               {canRunPayroll && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAddStaffForm((prev) => !prev)}
+                >
+                  <UserPlus className="me-1.5 h-3.5 w-3.5" />
+                  {showAddStaffForm ? 'Close Staff Form' : 'Add Staff Member'}
+                </Button>
+              )}
+
+              {canRunPayroll && (
                 <Button type="button" size="sm" onClick={handleRunPayroll}>
                   <Play className="me-1.5 h-3.5 w-3.5" />
                   Run {selectedPeriod} Payroll
@@ -209,6 +249,19 @@ export function HrPayrollScreen() {
             </div>
           }
         />
+
+        {showAddStaffForm && (
+          <AddStaffPayrollForm
+            statutoryConfig={payrollStatutoryConfig}
+            currencySymbol={activeCountry.currencySymbol}
+            onAddStaff={addStaffPayrollRecord}
+            onAdded={(id) => {
+              setSelectedStaffId(id);
+              setShowAddStaffForm(false);
+            }}
+            onCancel={() => setShowAddStaffForm(false)}
+          />
+        )}
 
         {/* 4-Column Payroll Hairline KPI Strip */}
         <section
@@ -256,7 +309,9 @@ export function HrPayrollScreen() {
                 )}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                8% Pension + PAYE Tax + Coop Thrift
+                {payrollStatutoryConfig.employeePensionPercent}% Emp. Pension (
+                {payrollStatutoryConfig.employerPensionPercent}% Employer) +{' '}
+                {payrollStatutoryConfig.payeTaxPercent}% PAYE + Coop Thrift
               </p>
             </div>
 
@@ -311,6 +366,37 @@ export function HrPayrollScreen() {
               </Button>
             </div>
 
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+              <div className="relative sm:col-span-7">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={staffSearch}
+                  onChange={(e) => setStaffSearch(e.target.value)}
+                  placeholder="Search staff name, ID, or role..."
+                  className="h-8 ps-8 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <Select
+                  value={departmentFilter}
+                  onValueChange={setDepartmentFilter}
+                >
+                  <SelectTrigger aria-label="Filter by Department" className="h-8 text-xs">
+                    <SelectValue placeholder="All Departments" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Departments</SelectItem>
+                    {departments.map((d) => (
+                      <SelectItem key={d} value={d}>
+                        {d}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <div
               tabIndex={0}
               role="region"
@@ -330,7 +416,7 @@ export function HrPayrollScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {staffPayroll.map((staff) => {
+                  {filteredStaff.map((staff) => {
                     const gross =
                       staff.basicSalaryNaira +
                       staff.housingAllowanceNaira +

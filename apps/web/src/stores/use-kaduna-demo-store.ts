@@ -396,6 +396,13 @@ export interface KadunaLoanRecord {
   loanFundingSource?: LoanFundingSource;
   internalPolicyId?: string;
   internalPolicyName?: string;
+  includeCompositeInsurance?: boolean;
+  insuranceProvider?: string;
+  insuranceRatePercent?: number;
+  insurancePremiumNaira?: number;
+  adminFeeMarkupPercent?: number;
+  adminFeeAmountNaira?: number;
+  netDisbursedNaira?: number;
   appliedAt: string;
   approvedAt?: string;
   disbursedAt?: string;
@@ -475,6 +482,13 @@ export interface KadunaStaffPayrollRecord {
   coopThriftDeductionNaira: number;
   netPayNaira: number;
   paymentStatus: 'Processed & Paid' | 'Pending Run';
+}
+
+export interface PayrollStatutoryConfig {
+  employeePensionPercent: number;
+  employerPensionPercent: number;
+  payeTaxPercent: number;
+  nhfPercent: number;
 }
 
 export interface KadunaAgmResolution {
@@ -605,6 +619,19 @@ interface KadunaDemoState {
   dividendAllocations: KadunaDividendAllocation[];
   payrollMonthLabel: string;
   staffPayroll: KadunaStaffPayrollRecord[];
+  payrollStatutoryConfig: PayrollStatutoryConfig;
+  updatePayrollStatutoryConfig: (patch: Partial<PayrollStatutoryConfig>) => void;
+  addStaffPayrollRecord: (payload: {
+    fullName: string;
+    roleTitle: string;
+    department: string;
+    bankName: string;
+    accountNumberMasked: string;
+    basicSalaryNaira: number;
+    housingAllowanceNaira: number;
+    transportAllowanceNaira: number;
+    coopThriftDeductionNaira: number;
+  }) => KadunaStaffPayrollRecord;
   agmTitle: string;
   agmDate: string;
   agmVenue: string;
@@ -738,6 +765,10 @@ interface KadunaDemoState {
     loanFundingSource?: LoanFundingSource;
     internalPolicyId?: string;
     internalPolicyName?: string;
+    includeCompositeInsurance?: boolean;
+    insuranceProvider?: string;
+    insuranceRatePercent?: number;
+    adminFeeMarkupPercent?: number;
   }) => KadunaLoanRecord;
   advanceLoanStatus: (
     loanId: string,
@@ -2715,6 +2746,13 @@ export const INITIAL_GRANTS: CooperativeGrantRecord[] = [
   },
 ];
 
+export const INITIAL_PAYROLL_STATUTORY_CONFIG: PayrollStatutoryConfig = {
+  employeePensionPercent: 8,
+  employerPensionPercent: 10,
+  payeTaxPercent: 7.5,
+  nhfPercent: 2.5,
+};
+
 export const INITIAL_INTERNAL_LOAN_POLICIES: InternalLoanPolicy[] = [
   {
     id: 'POL-INT-01',
@@ -2884,6 +2922,7 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
       dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
       payrollMonthLabel: 'November 2026',
       staffPayroll: INITIAL_STAFF_PAYROLL,
+      payrollStatutoryConfig: INITIAL_PAYROLL_STATUTORY_CONFIG,
       agmTitle: '5th Annual General Meeting — Zazzau Sunrise Multipurpose Cooperative Society Ltd',
       agmDate: '5 December 2026 · 10:00 AM WAT',
       agmVenue: 'Arewa House Auditorium, Rabah Road, Kaduna & Hybrid Coopatrix E-Voting Portal',
@@ -3530,6 +3569,30 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           })
         );
 
+        const includeCompositeInsurance =
+          payload.includeCompositeInsurance ?? true;
+        const insuranceRatePercent = includeCompositeInsurance
+          ? Math.max(0, payload.insuranceRatePercent ?? 1.2)
+          : 0;
+        const insurancePremiumNaira = includeCompositeInsurance
+          ? Math.round(
+              payload.principalAmountNaira * (insuranceRatePercent / 100),
+            )
+          : 0;
+        const adminFeeMarkupPercent = Math.max(
+          0,
+          payload.adminFeeMarkupPercent ?? 0,
+        );
+        const adminFeeAmountNaira = Math.round(
+          payload.principalAmountNaira * (adminFeeMarkupPercent / 100),
+        );
+        const netDisbursedNaira = Math.max(
+          0,
+          payload.principalAmountNaira -
+            insurancePremiumNaira -
+            adminFeeAmountNaira,
+        );
+
         const created: KadunaLoanRecord = {
           id: `LN-KD-2026-00${get().loans.length + 1}`,
           loanNumber: `ZSM-LN-2026-0${43 + get().loans.length + 1}`,
@@ -3551,6 +3614,16 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           loanFundingSource: payload.loanFundingSource ?? 'INTERNAL',
           internalPolicyId: payload.internalPolicyId,
           internalPolicyName: payload.internalPolicyName,
+          includeCompositeInsurance,
+          insuranceProvider: includeCompositeInsurance
+            ? payload.insuranceProvider ??
+              'Leadway Assurance Cooperative Credit-Life'
+            : undefined,
+          insuranceRatePercent,
+          insurancePremiumNaira,
+          adminFeeMarkupPercent,
+          adminFeeAmountNaira,
+          netDisbursedNaira,
           appliedAt: new Date().toISOString(),
           schedule
         };
@@ -3917,6 +3990,76 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         }));
       },
 
+      updatePayrollStatutoryConfig: (patch) => {
+        set((state) => {
+          const nextCfg: PayrollStatutoryConfig = {
+            ...state.payrollStatutoryConfig,
+            ...patch,
+          };
+          return {
+            payrollStatutoryConfig: nextCfg,
+            staffPayroll: state.staffPayroll.map((s) => {
+              const gross =
+                s.basicSalaryNaira +
+                s.housingAllowanceNaira +
+                s.transportAllowanceNaira;
+              const pension = Math.round(
+                s.basicSalaryNaira * (nextCfg.employeePensionPercent / 100),
+              );
+              const paye = Math.round(gross * (nextCfg.payeTaxPercent / 100));
+              const net = Math.max(
+                0,
+                gross - pension - paye - s.coopThriftDeductionNaira,
+              );
+              return {
+                ...s,
+                pensionDeductionNaira: pension,
+                payeTaxDeductionNaira: paye,
+                netPayNaira: net,
+              };
+            }),
+          };
+        });
+      },
+
+      addStaffPayrollRecord: (payload) => {
+        const cfg = get().payrollStatutoryConfig;
+        const gross =
+          payload.basicSalaryNaira +
+          payload.housingAllowanceNaira +
+          payload.transportAllowanceNaira;
+        const pension = Math.round(
+          payload.basicSalaryNaira * (cfg.employeePensionPercent / 100),
+        );
+        const paye = Math.round(gross * (cfg.payeTaxPercent / 100));
+        const net = Math.max(
+          0,
+          gross - pension - paye - payload.coopThriftDeductionNaira,
+        );
+        const seq = get().staffPayroll.length + 1;
+        const created: KadunaStaffPayrollRecord = {
+          id: `STF-KD-${Date.now()}`,
+          staffNumber: `ZSM-STF-${String(seq).padStart(3, '0')}`,
+          fullName: payload.fullName.trim(),
+          roleTitle: payload.roleTitle.trim(),
+          department: payload.department.trim(),
+          bankName: payload.bankName.trim(),
+          accountNumberMasked: payload.accountNumberMasked.trim() || '0011223344',
+          basicSalaryNaira: payload.basicSalaryNaira,
+          housingAllowanceNaira: payload.housingAllowanceNaira,
+          transportAllowanceNaira: payload.transportAllowanceNaira,
+          pensionDeductionNaira: pension,
+          payeTaxDeductionNaira: paye,
+          coopThriftDeductionNaira: payload.coopThriftDeductionNaira,
+          netPayNaira: net,
+          paymentStatus: 'Pending Run',
+        };
+        set((state) => ({
+          staffPayroll: [created, ...state.staffPayroll],
+        }));
+        return created;
+      },
+
       castAgmVote: (resolutionId, choice) => {
         set((state) => ({
           agmResolutions: state.agmResolutions.map((res) => {
@@ -3959,6 +4102,7 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
           payrollMonthLabel: 'November 2026',
           staffPayroll: INITIAL_STAFF_PAYROLL,
+          payrollStatutoryConfig: INITIAL_PAYROLL_STATUTORY_CONFIG,
           agmResolutions: INITIAL_AGM_RESOLUTIONS
         });
       }

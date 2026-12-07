@@ -40,6 +40,10 @@ import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
 import { useKadunaDemoStore } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
+import {
+  type MemberLifecycleStatus,
+  MemberSuspensionPanel,
+} from './member-suspension-panel';
 
 type MembershipOpsTab =
   | 'assessment'
@@ -100,7 +104,7 @@ export function MembershipOperationsScreen() {
   const [nomineeSharePercent, setNomineeSharePercent] = React.useState('100');
   const [exitedMemberIds, setExitedMemberIds] = React.useState<string[]>([]);
   const [memberStatuses, setMemberStatuses] = React.useState<
-    Record<string, 'Active' | 'Suspended' | 'Expelled (Past Member)' | 'Deceased — Nominee Takeover' | 'Deceased — Estate Settled'>
+    Record<string, MemberLifecycleStatus>
   >({});
   const [deathResolutionMode, setDeathResolutionMode] = React.useState<
     'nominee-takeover' | 'family-payout'
@@ -669,72 +673,15 @@ export function MembershipOperationsScreen() {
         {/* Tab 4: Suspension, Expulsion & Deceased Nominee Takeover (G2) */}
         {activeTab === 'suspension' && exitMember && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-foreground">
-                  Board Suspension &amp; Expulsion Control
-                </h2>
-                <StatusBadge
-                  label={memberStatuses[exitMember.id] ?? 'Active'}
-                  tone={
-                    (memberStatuses[exitMember.id] ?? 'Active') === 'Active'
-                      ? 'success'
-                      : 'warning'
-                  }
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Active Member: <strong>{exitMember.fullName}</strong> (
-                {exitMember.memberNumber}). Expelled or deceased member numbers are permanently archived as Past Member and never re-allocated.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setMemberStatuses((prev) => ({
-                      ...prev,
-                      [exitMember.id]: 'Suspended',
-                    }));
-                    toast.warning(
-                      `Issued Board Suspension & Show-Cause notice to ${exitMember.fullName}.`,
-                    );
-                  }}
-                >
-                  Suspend Member
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => {
-                    setMemberStatuses((prev) => ({
-                      ...prev,
-                      [exitMember.id]: 'Expelled (Past Member)',
-                    }));
-                    toast.error(
-                      `${exitMember.fullName} expelled and archived as Past Member.`,
-                    );
-                  }}
-                >
-                  Expel (Archive Past Member)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setMemberStatuses((prev) => ({
-                      ...prev,
-                      [exitMember.id]: 'Active',
-                    }));
-                    toast.success(`Reinstated ${exitMember.fullName} to Active.`);
-                  }}
-                >
-                  Reinstate Active
-                </Button>
-              </div>
-            </div>
+            <MemberSuspensionPanel
+              members={members}
+              selectedMember={exitMember}
+              memberStatuses={memberStatuses}
+              onSelectMemberId={setExitMemberId}
+              onStatusChange={(id, nextStatus) =>
+                setMemberStatuses((prev) => ({ ...prev, [id]: nextStatus }))
+              }
+            />
 
             <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
               <h2 className="text-sm font-bold text-foreground">

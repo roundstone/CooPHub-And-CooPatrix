@@ -86,7 +86,11 @@ interface StaffLoanItem {
 
 export function HrWorkbenchesScreen() {
   const { activeCountry } = useContextScopeStore();
-  const { staffPayroll } = useKadunaDemoStore();
+  const {
+    staffPayroll,
+    payrollStatutoryConfig,
+    updatePayrollStatutoryConfig,
+  } = useKadunaDemoStore();
 
   const [activeTab, setActiveTab] = React.useState<HrMainTab>('staff-record');
   const [selectedStaffId, setSelectedStaffId] = React.useState(
@@ -118,10 +122,18 @@ export function HrWorkbenchesScreen() {
   const [caseSummary, setCaseSummary] = React.useState('');
 
   // Statutory Deduction Bands (HR-21)
-  const [employeePensionPct, setEmployeePensionPct] = React.useState('8');
-  const [employerPensionPct, setEmployerPensionPct] = React.useState('10');
-  const [payeEffectivePct, setPayeEffectivePct] = React.useState('7.5');
-  const [nhfPct, setNhfPct] = React.useState('2.5');
+  const [employeePensionPct, setEmployeePensionPct] = React.useState(
+    String(payrollStatutoryConfig.employeePensionPercent),
+  );
+  const [employerPensionPct, setEmployerPensionPct] = React.useState(
+    String(payrollStatutoryConfig.employerPensionPercent),
+  );
+  const [payeEffectivePct, setPayeEffectivePct] = React.useState(
+    String(payrollStatutoryConfig.payeTaxPercent),
+  );
+  const [nhfPct, setNhfPct] = React.useState(
+    String(payrollStatutoryConfig.nhfPercent),
+  );
 
   // Staff Loans (HR-22)
   const [staffLoans, setStaffLoans] = React.useState<StaffLoanItem[]>([
@@ -170,8 +182,14 @@ export function HrWorkbenchesScreen() {
 
   const handleSaveStatutory = (e: React.FormEvent) => {
     e.preventDefault();
+    updatePayrollStatutoryConfig({
+      employeePensionPercent: Math.max(0, Number(employeePensionPct) || 0),
+      employerPensionPercent: Math.max(0, Number(employerPensionPct) || 0),
+      payeTaxPercent: Math.max(0, Number(payeEffectivePct) || 0),
+      nhfPercent: Math.max(0, Number(nhfPct) || 0),
+    });
     toast.success(
-      `Saved statutory bands: Pension ${employeePensionPct}%/${employerPensionPct}%, PAYE ${payeEffectivePct}%, NHF ${nhfPct}%.`,
+      `Saved statutory bands and recalculated payroll: Pension ${employeePensionPct}%/${employerPensionPct}%, PAYE ${payeEffectivePct}%, NHF ${nhfPct}%.`,
     );
   };
 

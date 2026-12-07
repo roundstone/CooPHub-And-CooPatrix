@@ -39,7 +39,14 @@ import {
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
+import { useKadunaDemoStore } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
+import {
+  COOPERATIVE_ACTIVITIES,
+  InventoryActivityDistribution,
+  type StockDistributionRecord,
+  type StockItem,
+} from './inventory-activity-distribution';
 
 type FinanceOpsTab = 'assets' | 'procurement' | 'vouchers' | 'reconciliation';
 
@@ -48,6 +55,7 @@ interface FixedAssetItem {
   assetCode: string;
   name: string;
   category: string;
+  linkedActivity: string;
   method: 'Straight Line' | 'Reducing Balance';
   costNaira: number;
   accumulatedDepNaira: number;
@@ -61,15 +69,9 @@ interface PurchaseOrderItem {
   itemName: string;
   quantity: number;
   totalNaira: number;
+  linkedActivity: string;
+  beneficiaryCooperative: string;
   status: 'LPO Issued' | 'Goods Received (GRN)';
-}
-
-interface StockItem {
-  id: string;
-  sku: string;
-  name: string;
-  quantityOnHand: number;
-  reorderLevel: number;
 }
 
 interface VoucherRecord {
@@ -87,6 +89,7 @@ const INITIAL_ASSETS: FixedAssetItem[] = [
     assetCode: 'FA-KD-001',
     name: 'Solar-Powered Cold Storage Unit (5-Ton)',
     category: 'Plant & Cold-Chain Equipment',
+    linkedActivity: 'Agro-Processing & Cold-Chain',
     method: 'Straight Line',
     costNaira: 12500000,
     accumulatedDepNaira: 1250000,
@@ -97,6 +100,7 @@ const INITIAL_ASSETS: FixedAssetItem[] = [
     assetCode: 'FA-KD-002',
     name: 'Cooperative Delivery Hilux Van',
     category: 'Motor Vehicles',
+    linkedActivity: 'Super-Mart Hub & Logistics',
     method: 'Reducing Balance',
     costNaira: 18000000,
     accumulatedDepNaira: 3600000,
@@ -112,6 +116,8 @@ const INITIAL_LPOS: PurchaseOrderItem[] = [
     itemName: 'NPK 15:15:15 Fertilizer (50kg Bags)',
     quantity: 120,
     totalNaira: 4200000,
+    linkedActivity: 'Fertilizer & Dry-Season Input Distribution',
+    beneficiaryCooperative: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
     status: 'LPO Issued',
   },
 ];
@@ -123,6 +129,8 @@ const INITIAL_STOCK: StockItem[] = [
     name: 'NPK 15:15:15 Fertilizer (50kg Bags)',
     quantityOnHand: 35,
     reorderLevel: 50,
+    linkedActivity: 'Fertilizer & Dry-Season Input Distribution',
+    beneficiaryCooperative: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
   },
   {
     id: 'STK-02',
@@ -130,6 +138,8 @@ const INITIAL_STOCK: StockItem[] = [
     name: 'Stainless Milk Churns (25L)',
     quantityOnHand: 64,
     reorderLevel: 20,
+    linkedActivity: 'Livestock & Dairy Operations',
+    beneficiaryCooperative: 'Chikun Dairy & Pastoralists Cooperative Society',
   },
 ];
 
@@ -154,11 +164,15 @@ const INITIAL_VOUCHERS: VoucherRecord[] = [
 
 export function FinanceOperationsScreen() {
   const { activeCountry, activeCooperativeName } = useContextScopeStore();
+  const { cooperatives } = useKadunaDemoStore();
 
   const [activeTab, setActiveTab] = React.useState<FinanceOpsTab>('assets');
   const [assets, setAssets] = React.useState<FixedAssetItem[]>(INITIAL_ASSETS);
   const [lpos, setLpos] = React.useState<PurchaseOrderItem[]>(INITIAL_LPOS);
   const [stockItems, setStockItems] = React.useState<StockItem[]>(INITIAL_STOCK);
+  const [stockDistributions, setStockDistributions] = React.useState<
+    StockDistributionRecord[]
+  >([]);
   const [vouchers, setVouchers] =
     React.useState<VoucherRecord[]>(INITIAL_VOUCHERS);
 
@@ -168,6 +182,9 @@ export function FinanceOperationsScreen() {
   const [assetMethod, setAssetMethod] = React.useState<
     'Straight Line' | 'Reducing Balance'
   >('Straight Line');
+  const [assetActivity, setAssetActivity] = React.useState<string>(
+    COOPERATIVE_ACTIVITIES[0],
+  );
 
   // LPO creation form
   const [lpoSupplier, setLpoSupplier] = React.useState(
@@ -175,6 +192,13 @@ export function FinanceOperationsScreen() {
   );
   const [lpoQty, setLpoQty] = React.useState('50');
   const [lpoTotal, setLpoTotal] = React.useState('1750000');
+  const [lpoActivity, setLpoActivity] = React.useState<string>(
+    COOPERATIVE_ACTIVITIES[2],
+  );
+  const [lpoBeneficiaryCoop, setLpoBeneficiaryCoop] = React.useState(
+    cooperatives[0]?.name ??
+      'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+  );
 
   // Bank recon state
   const [bankReconciled, setBankReconciled] = React.useState(false);
@@ -193,6 +217,7 @@ export function FinanceOperationsScreen() {
       assetCode: `FA-KD-00${assets.length + 1}`,
       name: assetName.trim(),
       category: 'Office & Operational Equipment',
+      linkedActivity: assetActivity,
       method: assetMethod,
       costNaira: Math.max(1000, Number(assetCost) || 0),
       accumulatedDepNaira: 0,
@@ -234,6 +259,8 @@ export function FinanceOperationsScreen() {
       itemName: 'NPK 15:15:15 Fertilizer (50kg Bags)',
       quantity: qty,
       totalNaira: total,
+      linkedActivity: lpoActivity,
+      beneficiaryCooperative: lpoBeneficiaryCoop,
       status: 'LPO Issued',
     };
     setLpos((prev) => [created, ...prev]);
@@ -249,7 +276,12 @@ export function FinanceOperationsScreen() {
     setStockItems((prev) =>
       prev.map((s) =>
         s.name === lpo.itemName
-          ? { ...s, quantityOnHand: s.quantityOnHand + lpo.quantity }
+          ? {
+              ...s,
+              quantityOnHand: s.quantityOnHand + lpo.quantity,
+              linkedActivity: lpo.linkedActivity,
+              beneficiaryCooperative: lpo.beneficiaryCooperative,
+            }
           : s,
       ),
     );
@@ -433,6 +465,23 @@ export function FinanceOperationsScreen() {
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label className="text-xs font-semibold">
+                  Linked Cooperative Activity *
+                </Label>
+                <Select value={assetActivity} onValueChange={setAssetActivity}>
+                  <SelectTrigger aria-label="Asset linked activity" className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COOPERATIVE_ACTIVITIES.map((act) => (
+                      <SelectItem key={act} value={act}>
+                        {act}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <Button type="submit" size="sm" className="w-full">
                 Add to Asset Register
               </Button>
@@ -487,7 +536,7 @@ export function FinanceOperationsScreen() {
                           <td className="py-3 pe-4 font-medium text-foreground">
                             {asset.name}
                             <span className="block text-[11px] text-muted-foreground">
-                              {asset.method} ({asset.annualRatePercent}% p.a.)
+                              {asset.method} ({asset.annualRatePercent}% p.a.) · Activity: {asset.linkedActivity}
                             </span>
                           </td>
                           <td className="py-3 pe-4 font-mono tabular-nums">
@@ -569,6 +618,43 @@ export function FinanceOperationsScreen() {
                     />
                   </div>
                 </div>
+                <div>
+                  <Label className="text-xs font-semibold">
+                    Linked Cooperative Activity *
+                  </Label>
+                  <Select value={lpoActivity} onValueChange={setLpoActivity}>
+                    <SelectTrigger aria-label="LPO linked activity" className="mt-1 h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COOPERATIVE_ACTIVITIES.map((act) => (
+                        <SelectItem key={act} value={act}>
+                          {act}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label className="text-xs font-semibold">
+                    Beneficiary Cooperative *
+                  </Label>
+                  <Select
+                    value={lpoBeneficiaryCoop}
+                    onValueChange={setLpoBeneficiaryCoop}
+                  >
+                    <SelectTrigger aria-label="LPO beneficiary cooperative" className="mt-1 h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {cooperatives.map((c) => (
+                        <SelectItem key={c.id} value={c.name}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Button type="submit" size="sm" className="w-full">
                   Issue LPO
                 </Button>
@@ -608,6 +694,10 @@ export function FinanceOperationsScreen() {
                             activeCountry.currencySymbol,
                           )}
                         </p>
+                        <p className="text-[11px] text-primary">
+                          Activity: {lpo.linkedActivity} · Beneficiary:{' '}
+                          {lpo.beneficiaryCooperative}
+                        </p>
                       </div>
                       {lpo.status === 'LPO Issued' && (
                         <Button
@@ -625,41 +715,39 @@ export function FinanceOperationsScreen() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-3">
-              <h2 className="text-sm font-bold text-foreground">
-                Warehouse Stock &amp; Re-order Level Monitor
-              </h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {stockItems.map((item) => {
-                  const low = item.quantityOnHand < item.reorderLevel;
-                  return (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between rounded-xl border border-border/70 bg-background p-4 text-xs"
-                    >
-                      <div>
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {item.sku}
-                        </span>
-                        <p className="font-bold text-foreground">{item.name}</p>
-                        <p className="text-muted-foreground">
-                          Re-order Level: {item.reorderLevel}
-                        </p>
-                      </div>
-                      <div className="text-end">
-                        <p className="font-mono text-lg font-bold text-foreground">
-                          {item.quantityOnHand}
-                        </p>
-                        <StatusBadge
-                          label={low ? 'Below Re-order' : 'Healthy Stock'}
-                          tone={low ? 'warning' : 'success'}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <InventoryActivityDistribution
+              stockItems={stockItems}
+              cooperatives={cooperatives}
+              distributions={stockDistributions}
+              onDistributeStock={({
+                stockId,
+                quantity,
+                linkedActivity,
+                beneficiaryCooperative,
+              }) => {
+                const target = stockItems.find((s) => s.id === stockId);
+                if (!target) return;
+                setStockItems((prev) =>
+                  prev.map((s) =>
+                    s.id === stockId
+                      ? { ...s, quantityOnHand: s.quantityOnHand - quantity }
+                      : s,
+                  ),
+                );
+                setStockDistributions((prev) => [
+                  {
+                    id: `DIST-${Date.now()}`,
+                    sku: target.sku,
+                    itemName: target.name,
+                    quantity,
+                    linkedActivity,
+                    beneficiaryCooperative,
+                    distributedAt: new Date().toISOString(),
+                  },
+                  ...prev,
+                ]);
+              }}
+            />
           </div>
         )}
 

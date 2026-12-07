@@ -2,22 +2,16 @@
 
 /**
  * Screen IDs: MH-01..MH-04
- * Coopatrix Phase 10 — Cooperators' Virtual Mart Hub (Catalog, Inquiry/Order),
- * Admin Vendor Onboarding & Listing Approval Queue, and Vendor Portal.
+ * Coopatrix Phase 10 — Cooperators' Virtual Mart Hub (3-tier Member/Non-Member/Market pricing,
+ * Pay-to-Cooperative checkout with Installments & Member-only Credit/Pay Later),
+ * Admin Vendor Onboarding & Listing Approval Queue, and Vendor Product Management.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
-import {
-  CheckCircle2,
-  Package,
-  Plus,
-  ShoppingBag,
-  Store,
-} from 'lucide-react';
+import { Package, ShoppingBag, Store } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -28,71 +22,27 @@ import {
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
 import { formatCurrency } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
-import { toast } from 'sonner';
-
-type MartTab = 'catalog' | 'vendor' | 'approvals';
-
-interface MartListing {
-  id: string;
-  title: string;
-  vendorCoop: string;
-  sector: 'Produce' | 'Dairy' | 'Crafts';
-  unitLabel: string;
-  unitPriceNaira: number;
-  availableQty: number;
-  status: 'Live on Mart Hub' | 'Pending Admin Approval' | 'Rejected';
-}
-
-const INITIAL_LISTINGS: MartListing[] = [
-  {
-    id: 'MKT-01',
-    title: 'Grade-A White Maize (Dry-Season Harvest)',
-    vendorCoop: 'Zazzau Sunrise Multipurpose Cooperative',
-    sector: 'Produce',
-    unitLabel: '100kg Bag',
-    unitPriceNaira: 68000,
-    availableQty: 240,
-    status: 'Live on Mart Hub',
-  },
-  {
-    id: 'MKT-02',
-    title: 'Pasteurized Fresh Cow Milk (Chilled Bulk)',
-    vendorCoop: 'Rigachikun Dairy Cooperative Society',
-    sector: 'Dairy',
-    unitLabel: 'Litre',
-    unitPriceNaira: 1150,
-    availableQty: 1800,
-    status: 'Live on Mart Hub',
-  },
-  {
-    id: 'MKT-03',
-    title: 'Handwoven Raffia & Leather Market Baskets',
-    vendorCoop: 'Kaduna Women Enterprise Cooperative',
-    sector: 'Crafts',
-    unitLabel: 'Unit',
-    unitPriceNaira: 7500,
-    availableQty: 85,
-    status: 'Pending Admin Approval',
-  },
-];
+import {
+  INITIAL_MART_LISTINGS,
+  type MartListing,
+  type MartOrderRecord,
+  type MartTab,
+} from './mart-hub/mart-types';
+import { MartOrderModal } from './mart-hub/mart-order-modal';
+import { MartVendorPanel } from './mart-hub/mart-vendor-panel';
+import { MartApprovalsPanel } from './mart-hub/mart-approvals-panel';
 
 export function MartHubScreen() {
   const { activeCountry, activeCooperativeName } = useContextScopeStore();
 
   const [activeTab, setActiveTab] = React.useState<MartTab>('catalog');
-  const [listings, setListings] =
-    React.useState<MartListing[]>(INITIAL_LISTINGS);
-  const [sectorFilter, setSectorFilter] = React.useState('ALL');
-  const [orderCount, setOrderCount] = React.useState(0);
-
-  // Vendor listing form
-  const [title, setTitle] = React.useState('');
-  const [sector, setSector] = React.useState<'Produce' | 'Dairy' | 'Crafts'>(
-    'Produce',
+  const [listings, setListings] = React.useState<MartListing[]>(
+    INITIAL_MART_LISTINGS,
   );
-  const [unitLabel, setUnitLabel] = React.useState('kg');
-  const [unitPrice, setUnitPrice] = React.useState('2500');
-  const [availableQty, setAvailableQty] = React.useState('100');
+  const [sectorFilter, setSectorFilter] = React.useState('ALL');
+  const [orders, setOrders] = React.useState<MartOrderRecord[]>([]);
+  const [orderingListing, setOrderingListing] =
+    React.useState<MartListing | null>(null);
 
   const liveListings = React.useMemo(
     () =>
@@ -109,32 +59,15 @@ export function MartHubScreen() {
     [listings],
   );
 
-  const handlePlaceOrder = (listing: MartListing) => {
-    setOrderCount((c) => c + 1);
-    toast.success(
-      `Placed buyer inquiry/order for "${listing.title}" from ${listing.vendorCoop}.`,
+  const handleConfirmOrder = (order: MartOrderRecord) => {
+    setOrders((prev) => [order, ...prev]);
+    setListings((prev) =>
+      prev.map((l) =>
+        l.id === order.listingId
+          ? { ...l, availableQty: Math.max(0, l.availableQty - order.quantity) }
+          : l,
+      ),
     );
-  };
-
-  const handleSubmitListing = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
-      toast.error('Please enter a product title.');
-      return;
-    }
-    const created: MartListing = {
-      id: `MKT-0${listings.length + 1}`,
-      title: title.trim(),
-      vendorCoop: activeCooperativeName,
-      sector,
-      unitLabel: unitLabel.trim() || 'Unit',
-      unitPriceNaira: Math.max(100, Number(unitPrice) || 100),
-      availableQty: Math.max(1, Number(availableQty) || 1),
-      status: 'Pending Admin Approval',
-    };
-    setListings((prev) => [created, ...prev]);
-    setTitle('');
-    toast.success(`Submitted "${created.title}" to Mart Hub Approval Queue.`);
   };
 
   const handleApproval = (
@@ -157,8 +90,8 @@ export function MartHubScreen() {
         <PageHeader
           screenId="MH-01"
           title="Cooperators' Virtual Mart Hub & Vendor Marketplace"
-          description="Browse domestic and export cooperative produce, dairy, and crafts in countable or uncountable units, submit vendor listings, and approve marketplace onboarding."
-          statusLabel={`${liveListings.length} Live Listings · ${orderCount} Orders`}
+          description="Sell to members and non-members with 3-tier pricing (Member < Non-Member < Market), pay to the cooperative via full payment, installments, or member-only credit/pay later."
+          statusLabel={`${liveListings.length} Live Listings · ${orders.length} Orders`}
           statusTone="success"
           actions={
             <Button asChild variant="outline" size="sm">
@@ -169,7 +102,6 @@ export function MartHubScreen() {
           }
         />
 
-        {/* Tabs */}
         <div
           role="tablist"
           aria-label="Cooperators Mart Hub tabs"
@@ -180,7 +112,7 @@ export function MartHubScreen() {
             role="tab"
             aria-selected={activeTab === 'catalog'}
             onClick={() => setActiveTab('catalog')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === 'catalog'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted/60 text-muted-foreground hover:bg-muted'
@@ -194,7 +126,7 @@ export function MartHubScreen() {
             role="tab"
             aria-selected={activeTab === 'vendor'}
             onClick={() => setActiveTab('vendor')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === 'vendor'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted/60 text-muted-foreground hover:bg-muted'
@@ -208,7 +140,7 @@ export function MartHubScreen() {
             role="tab"
             aria-selected={activeTab === 'approvals'}
             onClick={() => setActiveTab('approvals')}
-            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
               activeTab === 'approvals'
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-muted/60 text-muted-foreground hover:bg-muted'
@@ -219,9 +151,8 @@ export function MartHubScreen() {
           </button>
         </div>
 
-        {/* Tab 1: Catalog (MH-01..MH-02) */}
         {activeTab === 'catalog' && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-4">
               <span className="text-xs font-semibold text-foreground">
                 Filter Marketplace by Sector
@@ -245,185 +176,108 @@ export function MartHubScreen() {
               {liveListings.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
+                  className="flex flex-col justify-between rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <StatusBadge label={item.sector} tone="info" />
-                    <span className="font-mono text-xs font-bold text-emerald-700">
-                      {formatCurrency(
-                        item.unitPriceNaira,
-                        activeCountry.currencySymbol,
-                      )}{' '}
-                      / {item.unitLabel}
-                    </span>
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <StatusBadge label={item.sector} tone="info" />
+                      <span className="text-[11px] text-muted-foreground line-through font-mono">
+                        Market: {formatCurrency(item.marketPriceNaira, activeCountry.currencySymbol, 0)}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">{item.title}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {item.vendorCoop} · {item.availableQty.toLocaleString()} {item.unitLabel}(s)
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border border-border/70 bg-card-subtle/40 p-2.5 text-[11px]">
+                      <div>
+                        <span className="text-muted-foreground">Member Rate</span>
+                        <p className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                          {formatCurrency(item.memberPriceNaira, activeCountry.currencySymbol, 0)} / {item.unitLabel}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-muted-foreground">Non-Member Rate</span>
+                        <p className="font-mono font-semibold text-foreground">
+                          {formatCurrency(item.nonMemberPriceNaira, activeCountry.currencySymbol, 0)} / {item.unitLabel}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-foreground">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      {item.vendorCoop} · {item.availableQty.toLocaleString()}{' '}
-                      {item.unitLabel}(s) available
-                    </p>
-                  </div>
+
                   <Button
                     type="button"
                     size="sm"
                     className="w-full"
-                    onClick={() => handlePlaceOrder(item)}
+                    disabled={item.availableQty <= 0}
+                    onClick={() => setOrderingListing(item)}
                   >
-                    Send Order / Buyer Inquiry
+                    Order &amp; Pay to Cooperative
                   </Button>
                 </div>
               ))}
             </div>
-          </div>
-        )}
 
-        {/* Tab 2: Vendor Portal (MH-04) */}
-        {activeTab === 'vendor' && (
-          <form
-            onSubmit={handleSubmitListing}
-            className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4 max-w-2xl"
-          >
-            <div className="flex items-center gap-2">
-              <Plus className="h-4 w-4 text-primary" />
-              <h2 className="text-sm font-bold text-foreground">
-                Publish New Product to Cooperators&apos; Mart Hub
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Label htmlFor="mh-title" className="text-xs font-semibold">
-                  Product / Commodity Title *
-                </Label>
-                <Input
-                  id="mh-title"
-                  placeholder="e.g., Cold-Pressed Groundnut Oil (20L Jerrycans)"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 h-9 text-xs"
-                />
-              </div>
-              <div>
-                <Label className="text-xs font-semibold">Sector</Label>
-                <Select
-                  value={sector}
-                  onValueChange={(v) =>
-                    setSector(v as 'Produce' | 'Dairy' | 'Crafts')
-                  }
-                >
-                  <SelectTrigger aria-label="Product sector" className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Produce">Produce</SelectItem>
-                    <SelectItem value="Dairy">Dairy</SelectItem>
-                    <SelectItem value="Crafts">Crafts</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="mh-unit" className="text-xs font-semibold">
-                  Unit (Countable or Uncountable)
-                </Label>
-                <Input
-                  id="mh-unit"
-                  value={unitLabel}
-                  onChange={(e) => setUnitLabel(e.target.value)}
-                  className="mt-1 h-9 text-xs"
-                />
-              </div>
-              <div>
-                <Label htmlFor="mh-price" className="text-xs font-semibold">
-                  Unit Price ({activeCountry.currencySymbol})
-                </Label>
-                <Input
-                  id="mh-price"
-                  type="number"
-                  value={unitPrice}
-                  onChange={(e) => setUnitPrice(e.target.value)}
-                  className="mt-1 h-9 font-mono text-xs"
-                />
-              </div>
-              <div>
-                <Label htmlFor="mh-qty" className="text-xs font-semibold">
-                  Available Stock Quantity
-                </Label>
-                <Input
-                  id="mh-qty"
-                  type="number"
-                  value={availableQty}
-                  onChange={(e) => setAvailableQty(e.target.value)}
-                  className="mt-1 h-9 font-mono text-xs"
-                />
-              </div>
-            </div>
-            <Button type="submit" size="sm">
-              Submit Listing for Approval
-            </Button>
-          </form>
-        )}
-
-        {/* Tab 3: Admin Approval Queue (MH-03) */}
-        {activeTab === 'approvals' && (
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
-            <h2 className="text-sm font-bold text-foreground">
-              Vendor Onboarding &amp; Listing Approval Queue
-            </h2>
-            {pendingListings.length === 0 ? (
-              <p className="py-6 text-center text-xs text-muted-foreground">
-                All submitted Mart Hub listings have been reviewed.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {pendingListings.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-col gap-3 rounded-xl border border-border/70 bg-background p-4 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-1 text-xs">
-                      <div className="flex items-center gap-2">
+            {orders.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-3">
+                <h2 className="text-sm font-bold text-foreground">
+                  Cooperative Mart Orders &amp; Payment Ledger ({orders.length})
+                </h2>
+                <div className="divide-y divide-border rounded-xl border border-border/80 text-xs">
+                  {orders.map((ord) => (
+                    <div key={ord.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                      <div>
                         <span className="font-bold text-foreground">
-                          {item.title}
+                          {ord.quantity}× {ord.listingTitle}
                         </span>
-                        <StatusBadge label={item.sector} tone="info" />
+                        <p className="text-[11px] text-muted-foreground">
+                          Buyer: {ord.buyerName} ({ord.buyerType === 'MEMBER' ? 'Member' : 'Non-Member'}) · Payee: {ord.payeeCooperative}
+                        </p>
                       </div>
-                      <p className="text-muted-foreground">
-                        {item.vendorCoop} ·{' '}
-                        {formatCurrency(
-                          item.unitPriceNaira,
-                          activeCountry.currencySymbol,
-                        )}{' '}
-                        / {item.unitLabel}
-                      </p>
+                      <div className="text-end space-y-1">
+                        <p className="font-mono font-bold text-foreground">
+                          {formatCurrency(ord.totalAmountNaira, activeCountry.currencySymbol, 0)}
+                        </p>
+                        <StatusBadge label={ord.paymentStatus} tone="success" />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() =>
-                          handleApproval(item.id, 'Live on Mart Hub')
-                        }
-                      >
-                        <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
-                        Approve &amp; Publish
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleApproval(item.id, 'Rejected')}
-                      >
-                        Reject
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             )}
           </div>
         )}
+
+        {activeTab === 'vendor' && (
+          <MartVendorPanel
+            listings={listings}
+            activeCooperativeName={activeCooperativeName}
+            currencySymbol={activeCountry.currencySymbol}
+            onAddListing={(created) => setListings((prev) => [created, ...prev])}
+            onUpdateListing={(id, patch) =>
+              setListings((prev) =>
+                prev.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+              )
+            }
+          />
+        )}
+
+        {activeTab === 'approvals' && (
+          <MartApprovalsPanel
+            pendingListings={pendingListings}
+            currencySymbol={activeCountry.currencySymbol}
+            onApproveOrReject={handleApproval}
+          />
+        )}
+
+        <MartOrderModal
+          listing={orderingListing}
+          currencySymbol={activeCountry.currencySymbol}
+          onClose={() => setOrderingListing(null)}
+          onConfirmOrder={handleConfirmOrder}
+        />
       </div>
     </RequirePermission>
   );

@@ -158,6 +158,36 @@ export function LoanAppraisalPanel({
               </p>
             </div>
 
+            {((loan.insurancePremiumNaira ?? 0) > 0 ||
+              (loan.adminFeeAmountNaira ?? 0) > 0) && (
+              <div className="grid grid-cols-3 gap-2 rounded-xl border border-border/80 bg-card-subtle/30 p-3 text-[11px]">
+                <div>
+                  <span className="text-muted-foreground">Credit-Life Ins.</span>
+                  <p className="font-mono font-semibold text-foreground">
+                    {formatCurrency(loan.insurancePremiumNaira ?? 0, currencySymbol, 0)}{' '}
+                    ({loan.insuranceRatePercent ?? 0}%)
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Admin Fee Markup</span>
+                  <p className="font-mono font-semibold text-foreground">
+                    {formatCurrency(loan.adminFeeAmountNaira ?? 0, currencySymbol, 0)}{' '}
+                    ({loan.adminFeeMarkupPercent ?? 0}%)
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Net Disbursement</span>
+                  <p className="font-mono font-bold text-primary">
+                    {formatCurrency(
+                      loan.netDisbursedNaira ?? loan.principalAmountNaira,
+                      currencySymbol,
+                      0,
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {loan.status === 'Submitted — Pending Credit Committee' && (
               <LoanCommitteeControls
                 loan={loan}

@@ -42,6 +42,10 @@ interface LoanApplicationFormProps {
     loanFundingSource?: LoanFundingSource;
     internalPolicyId?: string;
     internalPolicyName?: string;
+    includeCompositeInsurance?: boolean;
+    insuranceProvider?: string;
+    insuranceRatePercent?: number;
+    adminFeeMarkupPercent?: number;
   }) => KadunaLoanRecord;
   onSubmitted: (createdLoanId: string) => void;
 }
@@ -59,23 +63,14 @@ export function LoanApplicationForm({
   const [loanFundingSource, setLoanFundingSource] =
     React.useState<LoanFundingSource>('INTERNAL');
   const productsForSource = React.useMemo(
-    () =>
-      loanProducts.filter(
-        (p) => p.isActive && p.fundingSource === loanFundingSource,
-      ),
+    () => loanProducts.filter((p) => p.isActive && p.fundingSource === loanFundingSource),
     [loanProducts, loanFundingSource],
   );
   const [selectedProductId, setSelectedProductId] = React.useState<string>(
-    () =>
-      loanProducts.find((p) => p.isActive && p.fundingSource === 'INTERNAL')
-        ?.id ??
-      loanProducts[0]?.id ??
-      '',
+    () => loanProducts.find((p) => p.isActive && p.fundingSource === 'INTERNAL')?.id ?? loanProducts[0]?.id ?? '',
   );
   const selectedProduct = React.useMemo(
-    () =>
-      productsForSource.find((p) => p.id === selectedProductId) ??
-      productsForSource[0],
+    () => productsForSource.find((p) => p.id === selectedProductId) ?? productsForSource[0],
     [productsForSource, selectedProductId],
   );
 
@@ -98,12 +93,15 @@ export function LoanApplicationForm({
   const [guarantorTwo, setGuarantorTwo] = React.useState<string>(
     members[2] ? `${members[2].fullName} (${members[2].memberNumber})` : '',
   );
+  const [includeCompositeInsurance, setIncludeCompositeInsurance] =
+    React.useState(true);
   const [insuranceProvider, setInsuranceProvider] = React.useState(
     'Leadway Assurance Cooperative Credit-Life',
   );
   const [insuranceRatePercent, setInsuranceRatePercent] = React.useState(1.2);
   const [compulsoryInsuranceLocked, setCompulsoryInsuranceLocked] =
     React.useState(true);
+  const [adminFeeMarkupPercent, setAdminFeeMarkupPercent] = React.useState(0);
 
   const selectedApplicant = members.find((m) => m.id === applicantMemberId);
   const maxEligibleAmount =
@@ -137,6 +135,10 @@ export function LoanApplicationForm({
       internalPolicyId: appliedPolicy?.id ?? selectedProduct?.internalPolicyId,
       internalPolicyName:
         appliedPolicy?.name ?? selectedProduct?.internalPolicyName,
+      includeCompositeInsurance,
+      insuranceProvider,
+      insuranceRatePercent,
+      adminFeeMarkupPercent,
     });
 
     toast.success(
@@ -180,6 +182,7 @@ export function LoanApplicationForm({
         loanFundingSource={loanFundingSource}
         onSourceChange={(nextSource) => {
           setLoanFundingSource(nextSource);
+          setAdminFeeMarkupPercent(nextSource === 'EXTERNAL' ? 1 : 0);
           const firstProd = loanProducts.find(
             (p) => p.isActive && p.fundingSource === nextSource,
           );
@@ -267,17 +270,20 @@ export function LoanApplicationForm({
         <LoanInsuranceAndGuarantors
           members={members}
           principalAmount={principalAmount}
+          loanFundingSource={loanFundingSource}
           currencySymbol={currencySymbol}
+          includeCompositeInsurance={includeCompositeInsurance}
           insuranceProvider={insuranceProvider}
           insuranceRatePercent={insuranceRatePercent}
           compulsoryInsuranceLocked={compulsoryInsuranceLocked}
+          adminFeeMarkupPercent={adminFeeMarkupPercent}
           guarantorOne={guarantorOne}
           guarantorTwo={guarantorTwo}
+          onToggleIncludeInsurance={() => setIncludeCompositeInsurance((p) => !p)}
           onInsuranceProviderChange={setInsuranceProvider}
           onInsuranceRateChange={setInsuranceRatePercent}
-          onToggleInsuranceLock={() =>
-            setCompulsoryInsuranceLocked((prev) => !prev)
-          }
+          onToggleInsuranceLock={() => setCompulsoryInsuranceLocked((p) => !p)}
+          onAdminFeeMarkupChange={setAdminFeeMarkupPercent}
           onGuarantorOneChange={setGuarantorOne}
           onGuarantorTwoChange={setGuarantorTwo}
         />

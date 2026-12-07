@@ -50,11 +50,11 @@ export function LoanModals({
           onOpenChange={onDisburseOtpOpenChange}
           title="Authorize Loan Principal EFT Disbursement"
           recipientDescription="SACCO Manager / Treasurer (+234 803 ••• 0520)"
-          actionLabel={`Verify OTP & Disburse ${formatCurrency(selectedLoan.principalAmountNaira, currencySymbol, 0)}`}
+          actionLabel={`Verify OTP & Disburse ${formatCurrency(selectedLoan.netDisbursedNaira ?? selectedLoan.principalAmountNaira, currencySymbol, 0)}`}
           onAuthorised={() => {
             onAdvanceLoanStatus(selectedLoan.id, 'Disbursed & Active');
             toast.success(
-              `2FA OTP verified. Disbursed ${formatCurrency(selectedLoan.principalAmountNaira, currencySymbol, 0)} for ${selectedLoan.loanNumber}. Repayment schedule is now active.`,
+              `2FA OTP verified. Disbursed ${formatCurrency(selectedLoan.netDisbursedNaira ?? selectedLoan.principalAmountNaira, currencySymbol, 0)} net (${formatCurrency(selectedLoan.principalAmountNaira, currencySymbol, 0)} principal) for ${selectedLoan.loanNumber}.`,
             );
           }}
         />

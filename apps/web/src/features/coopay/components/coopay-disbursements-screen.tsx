@@ -1089,10 +1089,10 @@ export function CoopayDisbursementsScreen() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="PHASED">
-                              Custom Phased Escrow Tranches
+                              Batch Release
                             </SelectItem>
                             <SelectItem value="EN_BLOC">
-                              En-Bloc (100% Single Release)
+                             Single Release
                             </SelectItem>
                           </SelectContent>
                         </Select>

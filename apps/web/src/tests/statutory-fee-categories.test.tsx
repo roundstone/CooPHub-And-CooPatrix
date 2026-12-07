@@ -96,4 +96,41 @@ describe('Admin Statutory Fee / Levy Category Management', () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it('allows DEPUTY_REGISTRAR and LOCAL_CAO to issue invoices and syncs target cooperative with active country/state scope', () => {
+    useKadunaDemoStore.getState().resetKadunaDemo();
+    useAuthStore.getState().switchRolePersona('LOCAL_CAO');
+    useContextScopeStore.getState().setActiveCountry('KE');
+
+    renderWithQuery(<CoopayLeviesScreen />);
+
+    const issueBtn = screen.getByRole('button', {
+      name: /Issue New Statutory Levy Invoice/i,
+    });
+    expect(issueBtn).toBeInTheDocument();
+    fireEvent.click(issueBtn);
+
+    const beforeCount = useKadunaDemoStore.getState().levyInvoices.length;
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Issue Invoice$/i }),
+    );
+
+    const afterInvoices = useKadunaDemoStore.getState().levyInvoices;
+    expect(afterInvoices.length).toBe(beforeCount + 1);
+    // Should match Kenya cooperative scope, not stale Nigeria default
+    expect(afterInvoices[0].cooperativeId).toContain('KE');
+
+    // Deputy Registrar also has invoicing access
+    useAuthStore.getState().switchRolePersona('DEPUTY_REGISTRAR');
+    expect(
+      useAuthStore
+        .getState()
+        .user?.permissions.includes('coopay.levies.configure'),
+    ).toBe(true);
+    expect(
+      useAuthStore
+        .getState()
+        .user?.permissions.includes('coopay.payments.verify'),
+    ).toBe(true);
+  });
 });

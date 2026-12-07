@@ -315,4 +315,43 @@ describe('SACCO Internal Loan Interest Policies & Internal vs External Funding S
       afterMilestone.utilizedAmountNaira,
     );
   });
+
+  it('computes composite insurance premium, admin fee markup, and net disbursement before payout', () => {
+    const withDeductions = useKadunaDemoStore.getState().applyForLoan({
+      memberId: 'MEM-KD-004',
+      productName: 'Dry-Season Agro-Input & Irrigation Facility',
+      purpose: 'Regulator pass-on loan with 2% admin markup',
+      principalAmountNaira: 500000,
+      annualInterestRatePercent: 12,
+      tenorMonths: 6,
+      guarantorOneName: 'Alhaji Kabiru Bello (ZSM-2026-001)',
+      guarantorTwoName: 'Mr. Yohanna Auta (ZSM-2026-003)',
+      loanFundingSource: 'EXTERNAL',
+      includeCompositeInsurance: true,
+      insuranceRatePercent: 1.2,
+      adminFeeMarkupPercent: 2,
+    });
+
+    expect(withDeductions.insurancePremiumNaira).toBe(6000);
+    expect(withDeductions.adminFeeAmountNaira).toBe(10000);
+    expect(withDeductions.netDisbursedNaira).toBe(484000);
+
+    const withoutInsurance = useKadunaDemoStore.getState().applyForLoan({
+      memberId: 'MEM-KD-004',
+      productName: 'Internal Member Welfare & Emergency Loan',
+      purpose: 'Internal loan without composite insurance',
+      principalAmountNaira: 500000,
+      annualInterestRatePercent: 6,
+      tenorMonths: 3,
+      guarantorOneName: 'Alhaji Kabiru Bello (ZSM-2026-001)',
+      guarantorTwoName: 'Mr. Yohanna Auta (ZSM-2026-003)',
+      loanFundingSource: 'INTERNAL',
+      includeCompositeInsurance: false,
+      adminFeeMarkupPercent: 0,
+    });
+
+    expect(withoutInsurance.insurancePremiumNaira).toBe(0);
+    expect(withoutInsurance.adminFeeAmountNaira).toBe(0);
+    expect(withoutInsurance.netDisbursedNaira).toBe(500000);
+  });
 });

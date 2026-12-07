@@ -160,6 +160,11 @@ export function buildLoanDocumentArtifact(
         isMono: true,
       },
       {
+        label: 'Pre-Disbursement Deductions & Net Payout',
+        value: `Insurance: ${formatCurrency(selectedLoan.insurancePremiumNaira ?? 0, currencySymbol, 0)} · Admin Fee: ${formatCurrency(selectedLoan.adminFeeAmountNaira ?? 0, currencySymbol, 0)} · Net: ${formatCurrency(selectedLoan.netDisbursedNaira ?? selectedLoan.principalAmountNaira, currencySymbol, 0)}`,
+        isMono: true,
+      },
+      {
         label: 'Cooperator Guarantors',
         value: `${selectedLoan.guarantorOneName}; ${selectedLoan.guarantorTwoName}`,
       },
