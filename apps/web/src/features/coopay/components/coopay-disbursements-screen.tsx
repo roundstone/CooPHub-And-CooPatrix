@@ -24,6 +24,7 @@ import {
   ShieldCheck,
   Trash2,
   Unlock,
+  Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,8 @@ import {
   PageHeader,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -62,6 +65,10 @@ import {
   deriveCooperativeGovernanceMeta,
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
+import {
+  InternalLoanPoliciesPanel,
+  InternalLoanProductsPanel,
+} from '@/features/sacco';
 import { toast } from 'sonner';
 
 type DisbursementTab =
@@ -69,7 +76,8 @@ type DisbursementTab =
   | 'eligibility'
   | 'escrow'
   | 'repayments'
-  | 'on-lending';
+  | 'on-lending'
+  | 'loan-policies';
 
 type RepaymentStatus = 'Pending' | 'Part Payment' | 'Overdue' | 'Fully Repaid';
 
@@ -279,7 +287,30 @@ export function CoopayDisbursementsScreen() {
   const canManageFunds = hasPermission('coopay.disbursements.manage');
   const canReleaseEscrow = hasPermission('coopay.escrow.release');
   const { activeCountry, activeStateId } = useContextScopeStore();
-  const { cooperatives: allCooperatives, loans } = useKadunaDemoStore();
+  const {
+    cooperatives: allCooperatives,
+    members,
+    loans,
+    grants,
+    addCooperativeGrant,
+    externalLoanPolicies,
+    addExternalLoanPolicy,
+    updateExternalLoanPolicy,
+    loanProducts,
+    addLoanProduct,
+    updateLoanProduct,
+  } = useKadunaDemoStore();
+
+  const activeExternalPolicies = React.useMemo(
+    () => externalLoanPolicies.filter((p) => p.isActive),
+    [externalLoanPolicies],
+  );
+  const externalLoanProducts = React.useMemo(
+    () => loanProducts.filter((p) => p.fundingSource === 'EXTERNAL'),
+    [loanProducts],
+  );
+  const [selectedRegulatorPolicyId, setSelectedRegulatorPolicyId] =
+    React.useState<string>(() => externalLoanPolicies[0]?.id ?? '');
 
   const cooperatives = React.useMemo(
     () =>
@@ -408,6 +439,7 @@ export function CoopayDisbursementsScreen() {
   };
 
   // New Fund Form + Phased Escrow Tranche Builder (CP-13)
+  const [launchFundOpen, setLaunchFundOpen] = React.useState(false);
   const [newTitle, setNewTitle] = React.useState('');
   const [newModel, setNewModel] = React.useState<InterventionModel>(
     'Revolving Intervention Grant',
@@ -477,17 +509,25 @@ export function CoopayDisbursementsScreen() {
       }
     }
 
+    const selectedRegulatorPolicy =
+      newModel === 'Revolving Intervention Grant'
+        ? activeExternalPolicies.find((p) => p.id === selectedRegulatorPolicyId)
+        : undefined;
     const nextSeq = programs.length + 1;
     const controlNumber = `FND-${activeCountry.isoCode}-2026-${String(nextSeq).padStart(3, '0')}`;
     const created: InterventionProgram = {
       id: `PRG-${nextSeq}-${Date.now()}`,
       controlNumber,
       title: newTitle.trim(),
-      funderName: 'State Cooperative Intervention Treasury',
+      funderName: selectedRegulatorPolicy
+        ? `State Cooperative Intervention Treasury · Policy: ${selectedRegulatorPolicy.name}`
+        : 'State Cooperative Intervention Treasury',
       model: newModel,
       totalPoolNaira: poolAmount,
       interestRatePercent:
-        newModel === 'Revolving Intervention Grant' ? 5 : 0,
+        newModel === 'Revolving Intervention Grant'
+          ? (selectedRegulatorPolicy?.interestRatePercent ?? 5)
+          : 0,
       minRating: 'Grade B',
       qualifyingCutoffYear: 2025,
       status: 'Active Escrow',
@@ -528,7 +568,23 @@ export function CoopayDisbursementsScreen() {
 
     setPrograms((prev) => [created, ...prev]);
     setTranches((prev) => [...generatedTranches, ...prev]);
+    if (newModel === 'Direct Non-Repayable Grant') {
+      addCooperativeGrant({
+        programTitle: created.title,
+        programControlNumber: created.controlNumber,
+        funderName: created.funderName,
+        recipientType: 'Cooperative',
+        recipientName,
+        amountNaira: poolAmount,
+        purpose: `CooPay Direct Non-Repayable Grant (${created.controlNumber})`,
+        milestoneLabels:
+          payoutPlanMode === 'PHASED'
+            ? draftTranches.map((t) => t.milestoneLabel)
+            : ['Grant Receipt & Utilization Verification'],
+      });
+    }
     setNewTitle('');
+    setLaunchFundOpen(false);
     toast.success(
       `Created ${created.model} (${created.controlNumber}) with ${generatedTranches.length} escrow tranche(s).`,
     );
@@ -603,6 +659,201 @@ export function CoopayDisbursementsScreen() {
     0,
   );
   const memberRepaidTotal = loans.reduce((sum, l) => sum + l.amountPaidNaira, 0);
+
+  // Tab 5: Cooperative & Member Beneficiaries Rollup (CP-17 / IN-01..IN-02)
+  const [onLendingCoopFilter, setOnLendingCoopFilter] = React.useState('ALL');
+  const [onLendingTypeFilter, setOnLendingTypeFilter] = React.useState<
+    'ALL' | 'Revolving Loan' | 'Direct Grant'
+  >('ALL');
+  const [onLendingSearch, setOnLendingSearch] = React.useState('');
+
+  const beneficiaryRows = React.useMemo(() => {
+    const memberById = new Map(members.map((m) => [m.id, m]));
+    const defaultCoopName =
+      cooperatives[0]?.name ??
+      'Zazzau Sunrise Multipurpose Cooperative Society Ltd';
+
+    const loanRows = loans.map((l) => {
+      const m = memberById.get(l.memberId);
+      const coop = m
+        ? cooperatives.find((c) => c.lgaName === m.lgaName)
+        : undefined;
+      return {
+        id: l.id,
+        reference: l.loanNumber,
+        memberNumber: l.memberNumber,
+        memberName: l.memberName,
+        wardLabel: m ? `${m.wardName} · ${m.lgaName}` : 'Kaduna North',
+        cooperativeName: coop?.name ?? defaultCoopName,
+        programControlNumber: 'FND-NG-KD-2026-001',
+        benefitType: 'Revolving Loan' as const,
+        facilityOrPurpose: `${l.productName} — ${l.purpose}`,
+        disbursedNaira: l.principalAmountNaira,
+        repaidNaira: l.amountPaidNaira,
+        outstandingNaira: l.outstandingBalanceNaira,
+        status: l.status,
+      };
+    });
+
+    const grantCoopName =
+      cooperatives[2]?.name ??
+      cooperatives[0]?.name ??
+      'Sabon Gari Women Agro-Processing Cooperative';
+    const grantMembers = members.slice(0, 4);
+    const grantRows = grantMembers.map((m, idx) => ({
+      id: `GRT-BEN-${idx + 1}`,
+      reference: `GRT-KD-2026-0${idx + 1}`,
+      memberNumber: m.memberNumber,
+      memberName: m.fullName,
+      wardLabel: `${m.wardName} · ${m.lgaName}`,
+      cooperativeName: grantCoopName,
+      programControlNumber: 'FND-NG-KD-2026-002',
+      benefitType: 'Direct Grant' as const,
+      facilityOrPurpose:
+        idx % 2 === 0
+          ? 'Solar Cold-Chain Dryer & Shea Processing Kit'
+          : 'Dairy Milk Chilling Cans & Hygiene Pack',
+      disbursedNaira: 450000 + idx * 125000,
+      repaidNaira: 0,
+      outstandingNaira: 0,
+      status: idx < 3 ? 'Grant Disbursed' : 'Milestone Pending',
+    }));
+
+    const distributedGrantRows = grants.flatMap((g) => {
+      if (g.recipientType === 'Member') {
+        const m = members.find((item) => item.id === g.memberId);
+        return [
+          {
+            id: g.id,
+            reference: g.grantNumber,
+            memberNumber: m?.memberNumber ?? 'MEMBER',
+            memberName: g.recipientName,
+            wardLabel: m ? `${m.wardName} · ${m.lgaName}` : 'Kaduna North',
+            cooperativeName:
+              cooperatives[0]?.name ??
+              'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+            programControlNumber: g.programControlNumber,
+            benefitType: 'Direct Grant' as const,
+            facilityOrPurpose: `${g.programTitle} — ${g.purpose}`,
+            disbursedNaira: g.amountNaira,
+            repaidNaira: 0,
+            outstandingNaira: 0,
+            status:
+              g.status === 'Approved — Pending Collection'
+                ? 'Pending Collection'
+                : 'Grant Disbursed',
+          },
+        ];
+      }
+      return (g.memberDistributions ?? []).map((d) => {
+        const m = members.find((item) => item.id === d.memberId);
+        return {
+          id: d.id,
+          reference: g.grantNumber,
+          memberNumber: d.memberNumber,
+          memberName: d.memberName,
+          wardLabel: m ? `${m.wardName} · ${m.lgaName}` : 'Kaduna North',
+          cooperativeName: g.recipientName,
+          programControlNumber: g.programControlNumber,
+          benefitType: 'Direct Grant' as const,
+          facilityOrPurpose: `${g.programTitle} — ${d.purpose}`,
+          disbursedNaira: d.amountNaira,
+          repaidNaira: 0,
+          outstandingNaira: 0,
+          status: 'Grant Disbursed',
+        };
+      });
+    });
+
+    return [...loanRows, ...distributedGrantRows, ...grantRows];
+  }, [allCooperatives, cooperatives, grants, loans, members]);
+
+  const coopRollups = React.useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        cooperativeName: string;
+        programControlNumber: string;
+        fundingTypes: Set<string>;
+        wholesaleReceivedNaira: number;
+        onLentOrAllocatedNaira: number;
+        repaidNaira: number;
+        beneficiaryCount: number;
+      }
+    >();
+
+    for (const ob of obligations) {
+      const existing = grouped.get(ob.cooperativeName) ?? {
+        cooperativeName: ob.cooperativeName,
+        programControlNumber: ob.controlNumber,
+        fundingTypes: new Set<string>(),
+        wholesaleReceivedNaira: 0,
+        onLentOrAllocatedNaira: 0,
+        repaidNaira: 0,
+        beneficiaryCount: 0,
+      };
+      existing.fundingTypes.add(
+        ob.fundingType === 'Loan' ? 'Revolving Loan' : 'Direct Grant',
+      );
+      existing.wholesaleReceivedNaira += ob.issuedAmount;
+      grouped.set(ob.cooperativeName, existing);
+    }
+
+    for (const row of beneficiaryRows) {
+      const existing = grouped.get(row.cooperativeName) ?? {
+        cooperativeName: row.cooperativeName,
+        programControlNumber: row.programControlNumber,
+        fundingTypes: new Set<string>(),
+        wholesaleReceivedNaira: 0,
+        onLentOrAllocatedNaira: 0,
+        repaidNaira: 0,
+        beneficiaryCount: 0,
+      };
+      existing.fundingTypes.add(row.benefitType);
+      existing.onLentOrAllocatedNaira += row.disbursedNaira;
+      existing.repaidNaira += row.repaidNaira;
+      existing.beneficiaryCount += 1;
+      grouped.set(row.cooperativeName, existing);
+    }
+
+    return Array.from(grouped.values()).map((g) => ({
+      ...g,
+      fundingTypeSummary: Array.from(g.fundingTypes).join(' + '),
+    }));
+  }, [beneficiaryRows, obligations]);
+
+  const filteredBeneficiaries = React.useMemo(() => {
+    const q = onLendingSearch.trim().toLowerCase();
+    return beneficiaryRows.filter((row) => {
+      if (
+        onLendingCoopFilter !== 'ALL' &&
+        row.cooperativeName !== onLendingCoopFilter
+      ) {
+        return false;
+      }
+      if (
+        onLendingTypeFilter !== 'ALL' &&
+        row.benefitType !== onLendingTypeFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.memberName.toLowerCase().includes(q) ||
+        row.memberNumber.toLowerCase().includes(q) ||
+        row.reference.toLowerCase().includes(q) ||
+        row.cooperativeName.toLowerCase().includes(q) ||
+        row.facilityOrPurpose.toLowerCase().includes(q)
+      );
+    });
+  }, [
+    beneficiaryRows,
+    onLendingCoopFilter,
+    onLendingSearch,
+    onLendingTypeFilter,
+  ]);
+
+  const beneficiariesPagination = usePagination(filteredBeneficiaries, 20);
 
   return (
     <RequirePermission
@@ -687,6 +938,10 @@ export function CoopayDisbursementsScreen() {
                 id: 'on-lending' as const,
                 label: 'CooPHuB → Coopatrix On-Lending Rollup',
               },
+              {
+                id: 'loan-policies' as const,
+                label: 'Loan Policies & Products',
+              },
             ].map((tab) => {
               const selected = activeTab === tab.id;
               return (
@@ -713,10 +968,29 @@ export function CoopayDisbursementsScreen() {
             {activeTab === 'funds' && (
               <div className="space-y-5">
                 {canManageFunds && (
-                  <form
-                    onSubmit={handleCreateProgram}
-                    className="space-y-4 rounded-xl border border-dashed border-border p-4"
-                  >
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-muted-foreground">
+                        Configure new Revolving or Direct Intervention Grants with optional phased escrow tranches.
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={launchFundOpen ? 'outline' : 'default'}
+                        onClick={() => setLaunchFundOpen((prev) => !prev)}
+                      >
+                        <Plus className="me-1.5 h-3.5 w-3.5" />
+                        {launchFundOpen
+                          ? 'Close Launch Fund Form'
+                          : 'Launch New Intervention Fund'}
+                      </Button>
+                    </div>
+
+                    {launchFundOpen && (
+                      <form
+                        onSubmit={handleCreateProgram}
+                        className="space-y-4 rounded-xl border border-dashed border-border p-4"
+                      >
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
                       <div className="sm:col-span-5 space-y-1">
                         <Label htmlFor="new-fund-title">
@@ -848,6 +1122,39 @@ export function CoopayDisbursementsScreen() {
                       </div>
                     </div>
 
+                    {newModel === 'Revolving Intervention Grant' && (
+                      <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-12">
+                        <div className="sm:col-span-7 space-y-1">
+                          <Label htmlFor="new-fund-policy">
+                            Regulator Loan Interest Policy
+                          </Label>
+                          <Select
+                            value={selectedRegulatorPolicyId}
+                            onValueChange={setSelectedRegulatorPolicyId}
+                          >
+                            <SelectTrigger
+                              id="new-fund-policy"
+                              aria-label="Regulator Loan Interest Policy"
+                              className="h-9 text-xs"
+                            >
+                              <SelectValue placeholder="Select regulator loan policy" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {activeExternalPolicies.map((pol) => (
+                                <SelectItem key={pol.id} value={pol.id}>
+                                  {pol.name} ({pol.interestRatePercent}% p.a. ·{' '}
+                                  {pol.interestMethod})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="sm:col-span-5 flex items-end text-[11px] text-muted-foreground pb-1.5">
+                          Applies this regulator interest policy to the launched revolving facility. Manage policies &amp; external products in the Loan Policies &amp; Products tab.
+                        </div>
+                      </div>
+                    )}
+
                     {payoutPlanMode === 'PHASED' && (
                       <div className="space-y-2 rounded-lg border border-border bg-card-subtle/40 p-3">
                         <div className="flex items-center justify-between text-[11px]">
@@ -938,7 +1245,9 @@ export function CoopayDisbursementsScreen() {
                         </div>
                       </div>
                     )}
-                  </form>
+                      </form>
+                    )}
+                  </div>
                 )}
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1340,8 +1649,8 @@ export function CoopayDisbursementsScreen() {
 
             {/* TAB 5: COOPHUB -> COOPATRIX ON-LENDING ROLLUP */}
             {activeTab === 'on-lending' && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
                     <span className="text-muted-foreground">
                       Wholesale Funds Received (CooPHuB)
@@ -1378,23 +1687,363 @@ export function CoopayDisbursementsScreen() {
                       )}
                     </p>
                   </div>
+                  <div className="rounded-xl border border-border bg-card-subtle/40 p-4">
+                    <span className="text-muted-foreground">
+                      Total Member Beneficiaries
+                    </span>
+                    <p className="mt-1 font-mono text-lg font-bold text-foreground">
+                      {beneficiaryRows.length} Members
+                    </p>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
                   <div className="flex items-center gap-2">
                     <RefreshCw className="h-4 w-4 text-emerald-600" />
                     <span>
                       Live telemetry synced from{' '}
                       <strong>Coopatrix SACCO Loan Ledger</strong> ({loans.length}{' '}
-                      active member loans).
+                      active member loans &amp;{' '}
+                      {beneficiaryRows.length - loans.length} direct grant
+                      allocations).
                     </span>
                   </div>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href="/coopatrix/sacco/loans">
-                      Inspect Member Loans in Coopatrix →
-                    </Link>
-                  </Button>
+                  {onLendingCoopFilter !== 'ALL' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setOnLendingCoopFilter('ALL')}
+                    >
+                      Show All Cooperatives
+                    </Button>
+                  )}
                 </div>
+
+                {/* High-Level Beneficiary Cooperatives Rollup */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-foreground">
+                      1. Beneficiary Cooperatives Overview
+                    </h3>
+                    <span className="text-[11px] text-muted-foreground">
+                      Click a cooperative to filter its member beneficiaries below
+                    </span>
+                  </div>
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Beneficiary cooperatives rollup"
+                    className="overflow-x-auto rounded-xl border border-border"
+                  >
+                    <table className="w-full border-collapse text-start text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-card-subtle/60 text-[11px] font-semibold uppercase text-muted-foreground">
+                          <th className="py-2.5 px-3 text-start">
+                            Cooperative Society
+                          </th>
+                          <th className="py-2.5 px-3 text-start">
+                            Control No. &amp; Type
+                          </th>
+                          <th className="py-2.5 px-3 text-end">
+                            Wholesale Issued
+                          </th>
+                          <th className="py-2.5 px-3 text-end">
+                            On-Lent / Allocated
+                          </th>
+                          <th className="py-2.5 px-3 text-end">
+                            Repaid
+                          </th>
+                          <th className="py-2.5 px-3 text-center">
+                            Beneficiaries
+                          </th>
+                          <th className="py-2.5 px-3 text-end">Inspect</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {coopRollups.map((coop) => {
+                          const isSelected =
+                            onLendingCoopFilter === coop.cooperativeName;
+                          return (
+                            <tr
+                              key={coop.cooperativeName}
+                              className={
+                                isSelected ? 'bg-primary/5' : 'hover:bg-muted/30'
+                              }
+                            >
+                              <td className="py-2.5 px-3 font-semibold text-foreground">
+                                {coop.cooperativeName}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className="block font-mono text-[11px] text-primary">
+                                  {coop.programControlNumber}
+                                </span>
+                                <span className="text-[11px] text-muted-foreground">
+                                  {coop.fundingTypeSummary}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums">
+                                {formatCurrency(
+                                  coop.wholesaleReceivedNaira,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums font-semibold">
+                                {formatCurrency(
+                                  coop.onLentOrAllocatedNaira,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {formatCurrency(
+                                  coop.repaidNaira,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                <Badge variant="outline" className="font-mono">
+                                  {coop.beneficiaryCount} Members
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 px-3 text-end">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={isSelected ? 'default' : 'outline'}
+                                  className="h-7 px-2.5 text-[11px]"
+                                  onClick={() =>
+                                    setOnLendingCoopFilter(
+                                      isSelected ? 'ALL' : coop.cooperativeName,
+                                    )
+                                  }
+                                >
+                                  {isSelected ? 'Filtered' : 'View Members'}
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Member-Level Loan & Grant Beneficiaries */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-primary" />
+                      <h3 className="text-sm font-bold text-foreground">
+                        2. Cooperative Member Loan &amp; Grant Beneficiaries (
+                        {filteredBeneficiaries.length})
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Select
+                        value={onLendingCoopFilter}
+                        onValueChange={setOnLendingCoopFilter}
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by cooperative"
+                          className="h-8 w-64 text-xs"
+                        >
+                          <SelectValue placeholder="All Cooperatives" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Cooperatives</SelectItem>
+                          {coopRollups.map((coop) => (
+                            <SelectItem
+                              key={coop.cooperativeName}
+                              value={coop.cooperativeName}
+                            >
+                              {coop.cooperativeName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <div className="relative w-56">
+                        <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          aria-label="Search member beneficiaries"
+                          placeholder="Search member, ID, or facility..."
+                          value={onLendingSearch}
+                          onChange={(e) => setOnLendingSearch(e.target.value)}
+                          className="h-8 ps-8 text-xs"
+                        />
+                      </div>
+                      <Select
+                        value={onLendingTypeFilter}
+                        onValueChange={(v) =>
+                          setOnLendingTypeFilter(
+                            v as 'ALL' | 'Revolving Loan' | 'Direct Grant',
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter by benefit type"
+                          className="h-8 w-44 text-xs"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Benefit Types</SelectItem>
+                          <SelectItem value="Revolving Loan">
+                            Revolving Loans
+                          </SelectItem>
+                          <SelectItem value="Direct Grant">
+                            Direct Grants
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Member loan and grant beneficiaries"
+                    className="overflow-x-auto rounded-xl border border-border"
+                  >
+                    <table className="w-full border-collapse text-start text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-card-subtle/60 text-[11px] font-semibold uppercase text-muted-foreground">
+                          <th className="py-2.5 px-3 text-start">
+                            Member &amp; Ward
+                          </th>
+                          <th className="py-2.5 px-3 text-start">
+                            Cooperative &amp; Fund Ref
+                          </th>
+                          <th className="py-2.5 px-3 text-start">
+                            Benefit Type &amp; Purpose
+                          </th>
+                          <th className="py-2.5 px-3 text-end">Disbursed</th>
+                          <th className="py-2.5 px-3 text-end">Repaid</th>
+                          <th className="py-2.5 px-3 text-end">Outstanding</th>
+                          <th className="py-2.5 px-3 text-start">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {filteredBeneficiaries.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={7}
+                              className="py-8 text-center text-muted-foreground"
+                            >
+                              No member beneficiaries match the selected cooperative or filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          beneficiariesPagination.paginatedItems.map((b) => (
+                            <tr key={b.id} className="hover:bg-muted/20">
+                              <td className="py-2.5 px-3">
+                                <span className="block font-semibold text-foreground">
+                                  {b.memberName}
+                                </span>
+                                <span className="font-mono text-[11px] text-muted-foreground">
+                                  {b.memberNumber} · {b.wardLabel}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className="block font-medium text-foreground">
+                                  {b.cooperativeName}
+                                </span>
+                                <span className="font-mono text-[11px] text-primary">
+                                  {b.reference} ({b.programControlNumber})
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <StatusBadge
+                                  label={b.benefitType}
+                                  tone={
+                                    b.benefitType === 'Direct Grant'
+                                      ? 'success'
+                                      : 'info'
+                                  }
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                  {b.facilityOrPurpose}
+                                </p>
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums font-semibold">
+                                {formatCurrency(
+                                  b.disbursedNaira,
+                                  activeCountry.currencySymbol,
+                                  0,
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                                {b.benefitType === 'Direct Grant'
+                                  ? 'Non-Repayable'
+                                  : formatCurrency(
+                                      b.repaidNaira,
+                                      activeCountry.currencySymbol,
+                                      0,
+                                    )}
+                              </td>
+                              <td className="py-2.5 px-3 text-end font-mono tabular-nums">
+                                {b.benefitType === 'Direct Grant'
+                                  ? '—'
+                                  : formatCurrency(
+                                      b.outstandingNaira,
+                                      activeCountry.currencySymbol,
+                                      0,
+                                    )}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <StatusBadge
+                                  label={b.status}
+                                  tone={
+                                    b.status === 'Fully Repaid' ||
+                                    b.status === 'Grant Disbursed'
+                                      ? 'success'
+                                      : b.status === 'Disbursed & Active'
+                                        ? 'info'
+                                        : 'warning'
+                                  }
+                                />
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePagination
+                    page={beneficiariesPagination.page}
+                    totalPages={beneficiariesPagination.totalPages}
+                    totalItems={beneficiariesPagination.totalItems}
+                    startIndex={beneficiariesPagination.startIndex}
+                    endIndex={beneficiariesPagination.endIndex}
+                    onPageChange={beneficiariesPagination.setPage}
+                    itemLabel="beneficiaries"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* TAB 6: REGULATOR LOAN POLICIES & EXTERNAL PRODUCTS */}
+            {activeTab === 'loan-policies' && (
+              <div className="space-y-6">
+                <InternalLoanProductsPanel
+                  scope="EXTERNAL"
+                  internalLoanProducts={externalLoanProducts}
+                  activeInternalPolicies={activeExternalPolicies}
+                  internalLoanPolicies={externalLoanPolicies}
+                  canManagePolicies={canManageFunds}
+                  onAddProduct={addLoanProduct}
+                  onUpdateProduct={updateLoanProduct}
+                />
+                <InternalLoanPoliciesPanel
+                  scope="EXTERNAL"
+                  internalLoanPolicies={externalLoanPolicies}
+                  canManagePolicies={canManageFunds}
+                  onAddPolicy={addExternalLoanPolicy}
+                  onUpdatePolicy={updateExternalLoanPolicy}
+                />
               </div>
             )}
           </div>

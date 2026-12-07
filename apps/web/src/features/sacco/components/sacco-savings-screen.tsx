@@ -49,6 +49,8 @@ import {
   PrintableDocumentModal,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
@@ -80,6 +82,9 @@ export function SaccoSavingsScreen() {
     updateMemberWithdrawalRule,
   } = useKadunaDemoStore();
 
+  const [activeTab, setActiveTab] = React.useState<'teller' | 'goals' | 'rules'>(
+    'teller',
+  );
   const [ruleModalOpen, setRuleModalOpen] = React.useState(false);
   const [draftRule, setDraftRule] = React.useState<MemberWithdrawalRule>(
     DEFAULT_WITHDRAWAL_RULE,
@@ -154,6 +159,10 @@ export function SaccoSavingsScreen() {
     channelFilter,
     searchQuery,
   ]);
+
+  const txPagination = usePagination(filteredTransactions, 20);
+  const goalsPagination = usePagination(members, 20);
+  const rulesPagination = usePagination(members, 20);
 
   const inspectedTx = React.useMemo(
     () =>
@@ -393,10 +402,61 @@ export function SaccoSavingsScreen() {
           </div>
         </section>
 
-        {/* Main Workbench: Left Deposit Posting Desk + Target Savings Tracker | Right Member Statement Ledger */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left 5 Columns: Front-Office Teller Deposit Posting Form & Target Savings Goals */}
-          <div className="space-y-6 lg:col-span-5">
+        {/* Section Tabs */}
+        <div
+          role="tablist"
+          aria-label="SACCO savings workspace tabs"
+          className="flex flex-wrap gap-2 border-b border-border pb-3"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'teller'}
+            onClick={() => setActiveTab('teller')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'teller'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            <PiggyBank className="h-3.5 w-3.5" />
+            Teller Desk &amp; Savings Statement
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'goals'}
+            onClick={() => setActiveTab('goals')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'goals'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            <Target className="h-3.5 w-3.5" />
+            Target Savings Goals ({members.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'rules'}
+            onClick={() => setActiveTab('rules')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'rules'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/60 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Withdrawal &amp; Collateral Rules
+          </button>
+        </div>
+
+        {/* TAB 1: TELLER DESK & SAVINGS STATEMENT */}
+        {activeTab === 'teller' && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left 5 Columns: Front-Office Teller Deposit Posting Form */}
+            <div className="space-y-6 lg:col-span-5">
             {canPostDeposit ? (
               <form
                 onSubmit={handlePostDeposit}
@@ -682,79 +742,6 @@ export function SaccoSavingsScreen() {
                 </Button>
               </form>
             ) : null}
-
-            {/* Target Savings Portfolio Progress Card */}
-            <section
-              aria-label="Member Target Savings Goals"
-              className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border/70 pb-3">
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    Goal-Based Accumulation
-                  </span>
-                  <h3 className="mt-0.5 text-sm font-bold text-foreground">
-                    Active Member Target Savings Goals
-                  </h3>
-                </div>
-                <Target className="h-4 w-4 text-primary" />
-              </div>
-
-              <div className="space-y-3">
-                {members.slice(0, 4).map((m) => {
-                  const pct = Math.min(
-                    100,
-                    Math.round(
-                      (m.targetSavingsBalanceNaira /
-                        Math.max(1, m.targetSavingsGoalAmountNaira)) *
-                        100,
-                    ),
-                  );
-                  return (
-                    <div
-                      key={m.id}
-                      className="rounded-xl border border-border/80 bg-card-subtle/30 p-3 text-xs space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-foreground">
-                          {m.fullName}
-                        </span>
-                        <span className="font-mono font-bold text-primary">
-                          {pct}%
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        {m.targetSavingsGoalName}
-                      </p>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
-                        <div
-                          className="h-full rounded-full bg-primary"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                      <div className="flex justify-between font-mono text-[10px] text-muted-foreground">
-                        <span>
-                          Saved:{' '}
-                          {formatCurrency(
-                            m.targetSavingsBalanceNaira,
-                            activeCountry.currencySymbol,
-                            0,
-                          )}
-                        </span>
-                        <span>
-                          Target:{' '}
-                          {formatCurrency(
-                            m.targetSavingsGoalAmountNaira,
-                            activeCountry.currencySymbol,
-                            0,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
           </div>
 
           {/* Right 7 Columns: Member Statement & Savings Transactions Ledger */}
@@ -854,6 +841,7 @@ export function SaccoSavingsScreen() {
                 }}
               />
             ) : (
+              <>
               <div
                 tabIndex={0}
                 role="region"
@@ -876,7 +864,7 @@ export function SaccoSavingsScreen() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredTransactions.map((tx) => {
+                    {txPagination.paginatedItems.map((tx) => {
                       const isSelected = inspectedTx?.id === tx.id;
                       return (
                         <tr
@@ -941,9 +929,210 @@ export function SaccoSavingsScreen() {
                   </tbody>
                 </table>
               </div>
+              <TablePagination
+                page={txPagination.page}
+                totalPages={txPagination.totalPages}
+                totalItems={txPagination.totalItems}
+                startIndex={txPagination.startIndex}
+                endIndex={txPagination.endIndex}
+                onPageChange={txPagination.setPage}
+                itemLabel="transactions"
+              />
+              </>
             )}
           </div>
-        </div>
+          </div>
+        )}
+
+        {/* TAB 2: TARGET SAVINGS GOALS */}
+        {activeTab === 'goals' && (
+          <section
+            aria-label="Member Target Savings Goals"
+            className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5"
+          >
+            <div className="flex items-center justify-between border-b border-border/70 pb-3">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Goal-Based Accumulation
+                </span>
+                <h2 className="mt-0.5 text-base font-bold text-foreground">
+                  Member Target Savings Goals ({members.length} Members)
+                </h2>
+              </div>
+              <Target className="h-4 w-4 text-primary" />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {goalsPagination.paginatedItems.map((m) => {
+                const pct = Math.min(
+                  100,
+                  Math.round(
+                    (m.targetSavingsBalanceNaira /
+                      Math.max(1, m.targetSavingsGoalAmountNaira)) *
+                      100,
+                  ),
+                );
+                return (
+                  <div
+                    key={m.id}
+                    className="rounded-xl border border-border/80 bg-card-subtle/30 p-4 text-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-foreground">
+                          {m.fullName}
+                        </span>
+                        <span className="ms-2 font-mono text-[11px] text-primary">
+                          {m.memberNumber}
+                        </span>
+                      </div>
+                      <span className="font-mono font-bold text-primary">
+                        {pct}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {m.targetSavingsGoalName}
+                    </p>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px] text-muted-foreground">
+                      <span>
+                        Saved:{' '}
+                        {formatCurrency(
+                          m.targetSavingsBalanceNaira,
+                          activeCountry.currencySymbol,
+                          0,
+                        )}
+                      </span>
+                      <span>
+                        Target:{' '}
+                        {formatCurrency(
+                          m.targetSavingsGoalAmountNaira,
+                          activeCountry.currencySymbol,
+                          0,
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <TablePagination
+              page={goalsPagination.page}
+              totalPages={goalsPagination.totalPages}
+              totalItems={goalsPagination.totalItems}
+              startIndex={goalsPagination.startIndex}
+              endIndex={goalsPagination.endIndex}
+              onPageChange={goalsPagination.setPage}
+              itemLabel="members"
+            />
+          </section>
+        )}
+
+        {/* TAB 3: WITHDRAWAL & COLLATERAL RULES */}
+        {activeTab === 'rules' && (
+          <section
+            aria-label="Member Withdrawal and Collateral Rules"
+            className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-border/70 pb-3">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Configurable Collateral Lock &amp; Liquidity
+                </span>
+                <h2 className="mt-0.5 text-base font-bold text-foreground">
+                  Member Withdrawal &amp; Collateral Rules ({members.length} Members)
+                </h2>
+              </div>
+              <SlidersHorizontal className="h-4 w-4 text-primary" />
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full border-collapse text-start text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-card-subtle/60 text-[11px] font-semibold uppercase text-muted-foreground">
+                    <th className="py-2.5 px-3 text-start">Member</th>
+                    <th className="py-2.5 px-3 text-end">Regular + Target</th>
+                    <th className="py-2.5 px-3 text-end">Active Loan</th>
+                    <th className="py-2.5 px-3 text-end">Available Withdrawable</th>
+                    <th className="py-2.5 px-3 text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {rulesPagination.paginatedItems.map((m) => {
+                    const calc = computeMemberWithdrawableSavings(m);
+                    return (
+                      <tr key={m.id} className="hover:bg-muted/20">
+                        <td className="py-2.5 px-3">
+                          <span className="font-semibold text-foreground">
+                            {m.fullName}
+                          </span>
+                          <span className="block font-mono text-[11px] text-primary">
+                            {m.memberNumber}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums">
+                          {formatCurrency(
+                            m.regularSavingsBalanceNaira +
+                              m.targetSavingsBalanceNaira,
+                            activeCountry.currencySymbol,
+                            0,
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums">
+                          {formatCurrency(
+                            m.activeLoanBalanceNaira,
+                            activeCountry.currencySymbol,
+                            0,
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-end font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                          {formatCurrency(
+                            calc.availableWithdrawableNaira,
+                            activeCountry.currencySymbol,
+                            0,
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2.5 text-[11px]"
+                            onClick={() => {
+                              setSelectedMemberId(m.id);
+                              setDraftRule(
+                                m.withdrawalRule ?? DEFAULT_WITHDRAWAL_RULE,
+                              );
+                              setRuleModalOpen(true);
+                            }}
+                          >
+                            Configure Rule
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <TablePagination
+              page={rulesPagination.page}
+              totalPages={rulesPagination.totalPages}
+              totalItems={rulesPagination.totalItems}
+              startIndex={rulesPagination.startIndex}
+              endIndex={rulesPagination.endIndex}
+              onPageChange={rulesPagination.setPage}
+              itemLabel="members"
+            />
+          </section>
+        )}
 
         {receiptArtifact && (
           <PrintableDocumentModal

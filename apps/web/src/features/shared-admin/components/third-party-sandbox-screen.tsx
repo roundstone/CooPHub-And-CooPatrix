@@ -43,6 +43,8 @@ import {
   type PrintableArtifactMetadata,
   PrintableDocumentModal,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useAuthStore } from '@/stores/use-auth-store';
@@ -180,6 +182,8 @@ export function ThirdPartySandboxScreen() {
   const { user } = useAuthStore();
   const { activeCountry } = useContextScopeStore();
   const { members, loans } = useKadunaDemoStore();
+  const auditorMembersPagination = usePagination(members, 20);
+  const auditorLoansPagination = usePagination(loans, 20);
 
   const defaultPersona: SandboxPersonaId =
     user.role === 'EMPLOYER_HR_OFFICER'
@@ -441,7 +445,7 @@ export function ThirdPartySandboxScreen() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {members.map((m) => (
+                      {auditorMembersPagination.paginatedItems.map((m) => (
                         <tr key={m.id}>
                           <th
                             scope="row"
@@ -473,6 +477,15 @@ export function ThirdPartySandboxScreen() {
                       ))}
                     </tbody>
                   </table>
+                  <TablePagination
+                    page={auditorMembersPagination.page}
+                    totalPages={auditorMembersPagination.totalPages}
+                    totalItems={auditorMembersPagination.totalItems}
+                    startIndex={auditorMembersPagination.startIndex}
+                    endIndex={auditorMembersPagination.endIndex}
+                    onPageChange={auditorMembersPagination.setPage}
+                    itemLabel="members"
+                  />
                 </div>
               )}
 
@@ -494,7 +507,7 @@ export function ThirdPartySandboxScreen() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {loans.map((l) => (
+                      {auditorLoansPagination.paginatedItems.map((l) => (
                         <tr key={l.id}>
                           <th
                             scope="row"
@@ -524,6 +537,15 @@ export function ThirdPartySandboxScreen() {
                       ))}
                     </tbody>
                   </table>
+                  <TablePagination
+                    page={auditorLoansPagination.page}
+                    totalPages={auditorLoansPagination.totalPages}
+                    totalItems={auditorLoansPagination.totalItems}
+                    startIndex={auditorLoansPagination.startIndex}
+                    endIndex={auditorLoansPagination.endIndex}
+                    onPageChange={auditorLoansPagination.setPage}
+                    itemLabel="loans"
+                  />
                 </div>
               )}
 

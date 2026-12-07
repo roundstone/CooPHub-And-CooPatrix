@@ -342,6 +342,32 @@ export interface KadunaLoanScheduleRow {
   receiptRef?: string;
 }
 
+export type LoanFundingSource = 'INTERNAL' | 'EXTERNAL';
+
+export interface InternalLoanPolicy {
+  id: string;
+  name: string;
+  interestRatePercent: number;
+  interestMethod: 'Flat' | 'Reducing Balance';
+  maxTenorMonths: number;
+  savingsMultiplier: number;
+  isActive: boolean;
+  description: string;
+}
+
+export interface LoanProductConfig {
+  id: string;
+  name: string;
+  fundingSource: LoanFundingSource;
+  internalPolicyId?: string;
+  internalPolicyName?: string;
+  defaultRate: number;
+  defaultTenor: number;
+  maxTenorMonths: number;
+  isActive: boolean;
+  description?: string;
+}
+
 export interface KadunaLoanRecord {
   id: string;
   loanNumber: string;
@@ -367,10 +393,56 @@ export interface KadunaLoanRecord {
   approvalMode?: LoanApprovalMode;
   requiredQuorumCount?: number;
   committeeVotes?: LoanCommitteeVote[];
+  loanFundingSource?: LoanFundingSource;
+  internalPolicyId?: string;
+  internalPolicyName?: string;
   appliedAt: string;
   approvedAt?: string;
   disbursedAt?: string;
   schedule: KadunaLoanScheduleRow[];
+}
+
+export interface GrantMilestone {
+  id: string;
+  label: string;
+  amountNaira: number;
+  status: 'Pending' | 'Completed';
+  completedAt?: string;
+  evidenceRef?: string;
+}
+
+export interface GrantMemberDistribution {
+  id: string;
+  memberId: string;
+  memberName: string;
+  memberNumber: string;
+  amountNaira: number;
+  purpose: string;
+  disbursedAt: string;
+}
+
+export interface CooperativeGrantRecord {
+  id: string;
+  grantNumber: string;
+  programControlNumber: string;
+  programTitle: string;
+  funderName: string;
+  recipientType: 'Cooperative' | 'Member';
+  recipientName: string;
+  memberId?: string;
+  amountNaira: number;
+  utilizedAmountNaira: number;
+  remainingBalanceNaira: number;
+  purpose: string;
+  status:
+    | 'Approved — Pending Collection'
+    | 'Collected & Active'
+    | 'Milestones Completed';
+  isRepayable: false;
+  createdAt: string;
+  collectedAt?: string;
+  milestones: GrantMilestone[];
+  memberDistributions?: GrantMemberDistribution[];
 }
 
 export interface KadunaDividendAllocation {
@@ -484,6 +556,50 @@ interface KadunaDemoState {
   members: KadunaCooperativeMember[];
   savingsTransactions: KadunaSavingsTransaction[];
   loans: KadunaLoanRecord[];
+  grants: CooperativeGrantRecord[];
+  addCooperativeGrant: (payload: {
+    programTitle: string;
+    programControlNumber: string;
+    funderName: string;
+    recipientType: 'Cooperative' | 'Member';
+    memberId?: string;
+    recipientName: string;
+    amountNaira: number;
+    purpose: string;
+    milestoneLabels?: string[];
+  }) => CooperativeGrantRecord;
+  collectGrant: (grantId: string) => void;
+  recordGrantMilestoneUsage: (
+    grantId: string,
+    milestoneId: string,
+    evidenceRef?: string,
+  ) => void;
+  distributeGrantToMember: (
+    grantId: string,
+    payload: { memberId: string; amountNaira: number; purpose: string },
+  ) => void;
+  internalLoanPolicies: InternalLoanPolicy[];
+  addInternalLoanPolicy: (
+    payload: Omit<InternalLoanPolicy, 'id'>,
+  ) => InternalLoanPolicy;
+  updateInternalLoanPolicy: (
+    id: string,
+    patch: Partial<Omit<InternalLoanPolicy, 'id'>>,
+  ) => void;
+  externalLoanPolicies: InternalLoanPolicy[];
+  addExternalLoanPolicy: (
+    payload: Omit<InternalLoanPolicy, 'id'>,
+  ) => InternalLoanPolicy;
+  updateExternalLoanPolicy: (
+    id: string,
+    patch: Partial<Omit<InternalLoanPolicy, 'id'>>,
+  ) => void;
+  loanProducts: LoanProductConfig[];
+  addLoanProduct: (payload: Omit<LoanProductConfig, 'id'>) => LoanProductConfig;
+  updateLoanProduct: (
+    id: string,
+    patch: Partial<Omit<LoanProductConfig, 'id'>>,
+  ) => void;
   dividendRatePercent: number;
   dividendPoolNaira: number;
   dividendAllocations: KadunaDividendAllocation[];
@@ -619,6 +735,9 @@ interface KadunaDemoState {
     tenorMonths: number;
     guarantorOneName: string;
     guarantorTwoName: string;
+    loanFundingSource?: LoanFundingSource;
+    internalPolicyId?: string;
+    internalPolicyName?: string;
   }) => KadunaLoanRecord;
   advanceLoanStatus: (
     loanId: string,
@@ -2501,6 +2620,251 @@ const RECONCILED_ACCOUNT_SUBMISSIONS: KadunaAccountSubmission[] =
       : sub,
   );
 
+export const INITIAL_GRANTS: CooperativeGrantRecord[] = [
+  {
+    id: 'GRT-KD-001',
+    grantNumber: 'ZSM-GRT-2026-001',
+    programControlNumber: 'FND-NG-KD-2026-002',
+    programTitle: 'Women Shea & Dairy Cold-Chain Matching Grant',
+    funderName: 'CooPHuB Intervention Desk · Kaduna Ministry',
+    recipientType: 'Cooperative',
+    recipientName: 'Zazzau Sunrise Multipurpose Cooperative Society Ltd',
+    amountNaira: 4500000,
+    utilizedAmountNaira: 2700000,
+    remainingBalanceNaira: 1800000,
+    purpose: 'Solar cold-room installation and stainless milk-collection cans',
+    status: 'Collected & Active',
+    isRepayable: false,
+    createdAt: '2026-11-10T09:00:00Z',
+    collectedAt: '2026-11-14T14:30:00Z',
+    milestones: [
+      {
+        id: 'MS-001-1',
+        label: 'Solar Cold-Room Equipment Procurement & Delivery',
+        amountNaira: 2700000,
+        status: 'Completed',
+        completedAt: '2026-11-22T11:15:00Z',
+        evidenceRef: 'GRT-EV-2026-011',
+      },
+      {
+        id: 'MS-001-2',
+        label: 'Installation, Commissioning & Member Handover',
+        amountNaira: 1800000,
+        status: 'Pending',
+      },
+    ],
+  },
+  {
+    id: 'GRT-KD-002',
+    grantNumber: 'ZSM-GRT-2026-002',
+    programControlNumber: 'FND-NG-KD-2026-002',
+    programTitle: 'Women Shea & Dairy Cold-Chain Matching Grant',
+    funderName: 'CooPHuB Intervention Desk · Kaduna Ministry',
+    recipientType: 'Member',
+    memberId: 'MEM-KD-002',
+    recipientName: 'Hajiya Amina Yusuf (ZSM-2026-002)',
+    amountNaira: 350000,
+    utilizedAmountNaira: 0,
+    remainingBalanceNaira: 350000,
+    purpose: 'Shea butter processing press & packaging starter grant',
+    status: 'Approved — Pending Collection',
+    isRepayable: false,
+    createdAt: '2026-12-01T10:15:00Z',
+    milestones: [
+      {
+        id: 'MS-002-1',
+        label: 'Equipment Purchase Receipt Verification',
+        amountNaira: 200000,
+        status: 'Pending',
+      },
+      {
+        id: 'MS-002-2',
+        label: 'Production Setup & Field Inspection Sign-Off',
+        amountNaira: 150000,
+        status: 'Pending',
+      },
+    ],
+  },
+  {
+    id: 'GRT-KD-003',
+    grantNumber: 'ZSM-GRT-2026-003',
+    programControlNumber: 'FND-NG-KD-2025-019',
+    programTitle: 'Climate-Smart Drip Irrigation Support Grant',
+    funderName: 'Federal Agro-Resilience Partner Fund',
+    recipientType: 'Member',
+    memberId: 'MEM-KD-004',
+    recipientName: 'Mallam Ibrahim Musa (ZSM-2026-004)',
+    amountNaira: 250000,
+    utilizedAmountNaira: 250000,
+    remainingBalanceNaira: 0,
+    purpose: '1-hectare drip irrigation kit & water pump grant',
+    status: 'Milestones Completed',
+    isRepayable: false,
+    createdAt: '2026-10-04T08:30:00Z',
+    collectedAt: '2026-10-08T12:00:00Z',
+    milestones: [
+      {
+        id: 'MS-003-1',
+        label: 'Drip Kit Delivery & Installation Verified',
+        amountNaira: 250000,
+        status: 'Completed',
+        completedAt: '2026-10-20T16:40:00Z',
+        evidenceRef: 'GRT-EV-2026-004',
+      },
+    ],
+  },
+];
+
+export const INITIAL_INTERNAL_LOAN_POLICIES: InternalLoanPolicy[] = [
+  {
+    id: 'POL-INT-01',
+    name: 'Standard Savings-Backed Member Policy',
+    interestRatePercent: 10,
+    interestMethod: 'Reducing Balance',
+    maxTenorMonths: 12,
+    savingsMultiplier: 2,
+    isActive: true,
+    description:
+      'Cooperative internal member loan backed 2× by regular savings; no regulator consent required.',
+  },
+  {
+    id: 'POL-INT-02',
+    name: 'Emergency & Welfare Quick Policy',
+    interestRatePercent: 6,
+    interestMethod: 'Flat',
+    maxTenorMonths: 3,
+    savingsMultiplier: 1,
+    isActive: true,
+    description:
+      'Low-interest short-term welfare facility from internal cooperative treasury.',
+  },
+  {
+    id: 'POL-INT-03',
+    name: 'Asset & Dry-Season Agro Internal Policy',
+    interestRatePercent: 12,
+    interestMethod: 'Reducing Balance',
+    maxTenorMonths: 18,
+    savingsMultiplier: 3,
+    isActive: true,
+    description:
+      'Medium-term equipment and agro-input internal loan policy governed by the Management Committee.',
+  },
+];
+
+export const INITIAL_EXTERNAL_LOAN_POLICIES: InternalLoanPolicy[] = [
+  {
+    id: 'POL-EXT-01',
+    name: 'CooPHuB Intervention Revolving Policy',
+    interestRatePercent: 10,
+    interestMethod: 'Reducing Balance',
+    maxTenorMonths: 12,
+    savingsMultiplier: 3,
+    isActive: true,
+    description:
+      'Regulator-governed SME and agribusiness revolving credit policy.',
+  },
+  {
+    id: 'POL-EXT-02',
+    name: 'Dry-Season Agro-Input Intervention Policy',
+    interestRatePercent: 12,
+    interestMethod: 'Reducing Balance',
+    maxTenorMonths: 18,
+    savingsMultiplier: 3,
+    isActive: true,
+    description:
+      'State Ministry / CooPHuB seasonal agro-input & irrigation credit policy.',
+  },
+  {
+    id: 'POL-EXT-03',
+    name: 'Equipment & Cold-Chain Asset Policy',
+    interestRatePercent: 14,
+    interestMethod: 'Reducing Balance',
+    maxTenorMonths: 24,
+    savingsMultiplier: 4,
+    isActive: true,
+    description:
+      'Long-tenor partner bank & regulator asset-backed equipment financing policy.',
+  },
+];
+
+export const INITIAL_LOAN_PRODUCTS: LoanProductConfig[] = [
+  {
+    id: 'PROD-INT-01',
+    name: 'Internal Member Welfare & Emergency Loan',
+    fundingSource: 'INTERNAL',
+    internalPolicyId: 'POL-INT-02',
+    internalPolicyName: 'Emergency & Welfare Quick Policy',
+    defaultRate: 6,
+    defaultTenor: 3,
+    maxTenorMonths: 3,
+    isActive: true,
+    description:
+      'Quick internal treasury welfare loan governed by the Emergency & Welfare Quick Policy.',
+  },
+  {
+    id: 'PROD-INT-02',
+    name: 'Internal Savings-Backed Working Capital Loan',
+    fundingSource: 'INTERNAL',
+    internalPolicyId: 'POL-INT-01',
+    internalPolicyName: 'Standard Savings-Backed Member Policy',
+    defaultRate: 10,
+    defaultTenor: 6,
+    maxTenorMonths: 12,
+    isActive: true,
+    description:
+      'Cooperative internal working capital facility backed by member regular savings.',
+  },
+  {
+    id: 'PROD-INT-03',
+    name: 'Internal Dry-Season Agro-Input Revolving Loan',
+    fundingSource: 'INTERNAL',
+    internalPolicyId: 'POL-INT-03',
+    internalPolicyName: 'Asset & Dry-Season Agro Internal Policy',
+    defaultRate: 12,
+    defaultTenor: 12,
+    maxTenorMonths: 18,
+    isActive: true,
+    description:
+      'Internal cooperative seasonal farming and irrigation revolving facility.',
+  },
+  {
+    id: 'PROD-EXT-01',
+    name: 'Dry-Season Agro-Input & Irrigation Facility',
+    fundingSource: 'EXTERNAL',
+    internalPolicyId: 'POL-EXT-02',
+    internalPolicyName: 'Dry-Season Agro-Input Intervention Policy',
+    defaultRate: 12,
+    defaultTenor: 6,
+    maxTenorMonths: 18,
+    isActive: true,
+    description: 'External partner / CooPHuB intervention agro-input facility.',
+  },
+  {
+    id: 'PROD-EXT-02',
+    name: 'SME Working Capital & Poultry Feed Loan',
+    fundingSource: 'EXTERNAL',
+    internalPolicyId: 'POL-EXT-01',
+    internalPolicyName: 'CooPHuB Intervention Revolving Policy',
+    defaultRate: 10,
+    defaultTenor: 6,
+    maxTenorMonths: 12,
+    isActive: true,
+    description: 'External intervention working capital facility for agribusinesses.',
+  },
+  {
+    id: 'PROD-EXT-03',
+    name: 'Equipment & Solar Cold-Chain Asset Loan',
+    fundingSource: 'EXTERNAL',
+    internalPolicyId: 'POL-EXT-03',
+    internalPolicyName: 'Equipment & Cold-Chain Asset Policy',
+    defaultRate: 14,
+    defaultTenor: 12,
+    maxTenorMonths: 24,
+    isActive: true,
+    description: 'External partner asset acquisition & cold-chain financing.',
+  },
+];
+
 export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
       goldenCooperativeId: 'COOP-NG-KD-2026-0001',
       cooperatives: RECONCILED_COOPERATIVES,
@@ -2511,6 +2875,10 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
       members: INITIAL_MEMBERS,
       savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,
       loans: INITIAL_LOANS,
+      grants: INITIAL_GRANTS,
+      internalLoanPolicies: INITIAL_INTERNAL_LOAN_POLICIES,
+      externalLoanPolicies: INITIAL_EXTERNAL_LOAN_POLICIES,
+      loanProducts: INITIAL_LOAN_PRODUCTS,
       dividendRatePercent: 15,
       dividendPoolNaira: 4850000,
       dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
@@ -3180,6 +3548,9 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           status: 'Submitted — Pending Credit Committee',
           guarantorOneName: payload.guarantorOneName,
           guarantorTwoName: payload.guarantorTwoName,
+          loanFundingSource: payload.loanFundingSource ?? 'INTERNAL',
+          internalPolicyId: payload.internalPolicyId,
+          internalPolicyName: payload.internalPolicyName,
           appliedAt: new Date().toISOString(),
           schedule
         };
@@ -3189,6 +3560,205 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
         }));
 
         return created;
+      },
+
+      addInternalLoanPolicy: (payload) => {
+        const created: InternalLoanPolicy = {
+          ...payload,
+          id: `POL-INT-${Date.now()}`,
+        };
+        set((state) => ({
+          internalLoanPolicies: [created, ...state.internalLoanPolicies],
+        }));
+        return created;
+      },
+
+      updateInternalLoanPolicy: (id, patch) => {
+        set((state) => ({
+          internalLoanPolicies: state.internalLoanPolicies.map((pol) =>
+            pol.id === id ? { ...pol, ...patch } : pol,
+          ),
+        }));
+      },
+
+      addExternalLoanPolicy: (payload) => {
+        const created: InternalLoanPolicy = {
+          ...payload,
+          id: `POL-EXT-${Date.now()}`,
+        };
+        set((state) => ({
+          externalLoanPolicies: [created, ...state.externalLoanPolicies],
+        }));
+        return created;
+      },
+
+      updateExternalLoanPolicy: (id, patch) => {
+        set((state) => ({
+          externalLoanPolicies: state.externalLoanPolicies.map((pol) =>
+            pol.id === id ? { ...pol, ...patch } : pol,
+          ),
+        }));
+      },
+
+      addLoanProduct: (payload) => {
+        const created: LoanProductConfig = {
+          ...payload,
+          id: `PROD-${payload.fundingSource === 'INTERNAL' ? 'INT' : 'EXT'}-${Date.now()}`,
+        };
+        set((state) => ({
+          loanProducts: [created, ...state.loanProducts],
+        }));
+        return created;
+      },
+
+      updateLoanProduct: (id, patch) => {
+        set((state) => ({
+          loanProducts: state.loanProducts.map((prod) =>
+            prod.id === id ? { ...prod, ...patch } : prod,
+          ),
+        }));
+      },
+
+      addCooperativeGrant: (payload) => {
+        const nextNum = get().grants.length + 1;
+        const labels =
+          payload.milestoneLabels && payload.milestoneLabels.length > 0
+            ? payload.milestoneLabels
+            : [
+                'Initial Equipment / Input Deployment',
+                'Final Utilization & Field Verification',
+              ];
+        const perMilestone = Math.floor(payload.amountNaira / labels.length);
+        const remainder = payload.amountNaira - perMilestone * labels.length;
+        const created: CooperativeGrantRecord = {
+          id: `GRT-KD-${Date.now()}`,
+          grantNumber: `ZSM-GRT-2026-${String(nextNum).padStart(3, '0')}`,
+          programControlNumber: payload.programControlNumber,
+          programTitle: payload.programTitle,
+          funderName: payload.funderName,
+          recipientType: payload.recipientType,
+          recipientName: payload.recipientName,
+          memberId: payload.memberId,
+          amountNaira: payload.amountNaira,
+          utilizedAmountNaira: 0,
+          remainingBalanceNaira: payload.amountNaira,
+          purpose: payload.purpose,
+          status: 'Approved — Pending Collection',
+          isRepayable: false,
+          createdAt: new Date().toISOString(),
+          milestones: labels.map((label, idx) => ({
+            id: `MS-${Date.now()}-${idx + 1}`,
+            label,
+            amountNaira: idx === 0 ? perMilestone + remainder : perMilestone,
+            status: 'Pending',
+          })),
+        };
+        set((state) => ({ grants: [created, ...state.grants] }));
+        return created;
+      },
+
+      collectGrant: (grantId) => {
+        set((state) => ({
+          grants: state.grants.map((g) =>
+            g.id === grantId && g.status === 'Approved — Pending Collection'
+              ? {
+                  ...g,
+                  status: 'Collected & Active',
+                  collectedAt: new Date().toISOString(),
+                }
+              : g,
+          ),
+        }));
+      },
+
+      recordGrantMilestoneUsage: (grantId, milestoneId, evidenceRef) => {
+        set((state) => ({
+          grants: state.grants.map((g) => {
+            if (g.id !== grantId) return g;
+            const nextMilestones = g.milestones.map((m) =>
+              m.id === milestoneId && m.status === 'Pending'
+                ? {
+                    ...m,
+                    status: 'Completed' as const,
+                    completedAt: new Date().toISOString(),
+                    evidenceRef:
+                      evidenceRef?.trim() ||
+                      `GRT-EV-${String(Date.now()).slice(-6)}`,
+                  }
+                : m,
+            );
+            const utilizedFromMilestones = nextMilestones
+              .filter((m) => m.status === 'Completed')
+              .reduce((sum, m) => sum + m.amountNaira, 0);
+            const utilizedFromMembers = (g.memberDistributions ?? []).reduce(
+              (sum, d) => sum + d.amountNaira,
+              0,
+            );
+            const utilized = Math.min(
+              g.amountNaira,
+              utilizedFromMilestones + utilizedFromMembers,
+            );
+            const allCompleted = nextMilestones.every(
+              (m) => m.status === 'Completed',
+            );
+            return {
+              ...g,
+              milestones: nextMilestones,
+              utilizedAmountNaira: utilized,
+              remainingBalanceNaira: Math.max(0, g.amountNaira - utilized),
+              status: allCompleted
+                ? 'Milestones Completed'
+                : 'Collected & Active',
+            };
+          }),
+        }));
+      },
+
+      distributeGrantToMember: (grantId, payload) => {
+        const member = get().members.find((m) => m.id === payload.memberId);
+        if (!member) return;
+        set((state) => ({
+          grants: state.grants.map((g) => {
+            if (
+              g.id !== grantId ||
+              g.status !== 'Collected & Active' ||
+              payload.amountNaira <= 0 ||
+              payload.amountNaira > g.remainingBalanceNaira
+            ) {
+              return g;
+            }
+            const nextDist: GrantMemberDistribution = {
+              id: `GMD-${Date.now()}`,
+              memberId: member.id,
+              memberName: member.fullName,
+              memberNumber: member.memberNumber,
+              amountNaira: payload.amountNaira,
+              purpose:
+                payload.purpose.trim() ||
+                `${g.programTitle} member sub-grant`,
+              disbursedAt: new Date().toISOString(),
+            };
+            const nextDists = [nextDist, ...(g.memberDistributions ?? [])];
+            const nextUtilized = Math.min(
+              g.amountNaira,
+              g.utilizedAmountNaira + payload.amountNaira,
+            );
+            const nextRemaining = Math.max(0, g.amountNaira - nextUtilized);
+            const allMilestonesDone = g.milestones.every(
+              (m) => m.status === 'Completed',
+            );
+            return {
+              ...g,
+              memberDistributions: nextDists,
+              utilizedAmountNaira: nextUtilized,
+              remainingBalanceNaira: nextRemaining,
+              status:
+                nextRemaining === 0 && allMilestonesDone
+                  ? 'Milestones Completed'
+                  : 'Collected & Active',
+            };
+          }),
+        }));
       },
 
       advanceLoanStatus: (loanId, nextStatus) => {
@@ -3381,6 +3951,10 @@ export const useKadunaDemoStore = create<KadunaDemoState>()((set, get) => ({
           members: INITIAL_MEMBERS,
           savingsTransactions: INITIAL_SAVINGS_TRANSACTIONS,
           loans: INITIAL_LOANS,
+          grants: INITIAL_GRANTS,
+          internalLoanPolicies: INITIAL_INTERNAL_LOAN_POLICIES,
+          externalLoanPolicies: INITIAL_EXTERNAL_LOAN_POLICIES,
+          loanProducts: INITIAL_LOAN_PRODUCTS,
           dividendRatePercent: 15,
           dividendAllocations: buildInitialDividendAllocations(INITIAL_MEMBERS, 15),
           payrollMonthLabel: 'November 2026',

@@ -35,6 +35,8 @@ import {
   PrintableDocumentModal,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
@@ -90,6 +92,8 @@ export function SaccoOperationsReportsScreen() {
 
   const [activeTab, setActiveTab] =
     React.useState<SaccoOpsTab>('stop-orders');
+  const guarantorsPagination = usePagination(members, 20);
+  const agingLoansPagination = usePagination(loans, 20);
 
   const [stopOrders, setStopOrders] = React.useState<StopOrderRecord[]>(() => [
     {
@@ -596,7 +600,7 @@ export function SaccoOperationsReportsScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {members.map((m) => {
+                  {guarantorsPagination.paginatedItems.map((m) => {
                     const encumbered = m.guarantorEncumbranceNaira ?? 0;
                     const freeSavings = Math.max(
                       0,
@@ -644,6 +648,15 @@ export function SaccoOperationsReportsScreen() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={guarantorsPagination.page}
+              totalPages={guarantorsPagination.totalPages}
+              totalItems={guarantorsPagination.totalItems}
+              startIndex={guarantorsPagination.startIndex}
+              endIndex={guarantorsPagination.endIndex}
+              onPageChange={guarantorsPagination.setPage}
+              itemLabel="members"
+            />
           </div>
         )}
 
@@ -695,7 +708,7 @@ export function SaccoOperationsReportsScreen() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {loans.map((loan, idx) => {
+                  {agingLoansPagination.paginatedItems.map((loan, idx) => {
                     const bucket =
                       idx === 0
                         ? 'Current (0d)'
@@ -733,6 +746,15 @@ export function SaccoOperationsReportsScreen() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={agingLoansPagination.page}
+              totalPages={agingLoansPagination.totalPages}
+              totalItems={agingLoansPagination.totalItems}
+              startIndex={agingLoansPagination.startIndex}
+              endIndex={agingLoansPagination.endIndex}
+              onPageChange={agingLoansPagination.setPage}
+              itemLabel="loans"
+            />
           </div>
         )}
 

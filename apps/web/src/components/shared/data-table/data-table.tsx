@@ -88,7 +88,7 @@ export function DataTable<TData extends Record<string, unknown>>({
   onEmptyAction,
   filterToolbarSlot,
   onExport,
-  pageSize = 10,
+  pageSize = 20,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = React.useState('');

@@ -31,10 +31,13 @@ describe('Phase 4 — CooPay Intervention Grants, Eligibility, Escrow & On-Lendi
       screen.getByText(/CooPay Intervention Grants, Escrow & Member On-Lending/i),
     ).toBeInTheDocument();
 
+    fireEvent.click(
+      screen.getByRole('button', { name: /Launch New Intervention Fund/i }),
+    );
     fireEvent.change(screen.getByLabelText(/Intervention Program Title/i), {
       target: { value: 'Zaria Solar Borehole Revolving Fund' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Launch Fund/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Launch Fund$/i }));
     expect(
       screen.getByText('Zaria Solar Borehole Revolving Fund'),
     ).toBeInTheDocument();
@@ -76,15 +79,24 @@ describe('Phase 4 — CooPay Intervention Grants, Eligibility, Escrow & On-Lendi
     expect(
       screen.getByText(/Coopatrix SACCO Loan Ledger/i),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1\. Beneficiary Cooperatives Overview/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/2\. Cooperative Member Loan & Grant Beneficiaries/i),
+    ).toBeInTheDocument();
   });
 
   it('requires milestone evidence verification before releasing a newly created phased escrow tranche', () => {
     render(<CoopayDisbursementsScreen />);
 
+    fireEvent.click(
+      screen.getByRole('button', { name: /Launch New Intervention Fund/i }),
+    );
     fireEvent.change(screen.getByLabelText(/Intervention Program Title/i), {
       target: { value: 'Kafanchan Ginger Processing Escrow' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Launch Fund/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Launch Fund$/i }));
 
     fireEvent.click(
       screen.getByRole('tab', { name: /Phased Escrow Tranches/i }),

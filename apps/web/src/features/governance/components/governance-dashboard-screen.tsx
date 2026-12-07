@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Megaphone,
+  Plus,
   Scale,
   Send,
   ShieldAlert,
@@ -33,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { PageHeader, RequirePermission, StatusBadge } from '@/components/shared';
+import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatDisplayDate } from '@/lib/utils/formatters';
 import {
   matchesContextScope,
@@ -43,6 +45,7 @@ import {
   useKadunaDemoStore,
 } from '@/stores/use-kaduna-demo-store';
 import { toast } from 'sonner';
+import { Textarea } from '@/components/ui/textarea';
 
 type GovernanceTab =
   | 'overview'
@@ -139,6 +142,8 @@ const INITIAL_ALERTS: AlertDeliveryLog[] = [
 ];
 
 export function GovernanceDashboardScreen() {
+  const { hasPermission } = usePermissions();
+  const canManagePolicies = hasPermission('governance.broadcast');
   const { activeCountry, activeStateId } = useContextScopeStore();
   const { cooperatives: allCooperatives, accountSubmissions: allSubmissions } =
     useKadunaDemoStore();
@@ -172,7 +177,19 @@ export function GovernanceDashboardScreen() {
     >
   >({});
 
-  // GV-03: Policy Broadcast composer
+  // GV-02 & GV-03: Statutory Policies / Bye-Laws + Policy Broadcast composer
+  const [policies, setPolicies] =
+    React.useState<StatutoryPolicy[]>(STATUTORY_POLICIES);
+  const [createPolicyOpen, setCreatePolicyOpen] = React.useState(false);
+  const [newPolicyTitle, setNewPolicyTitle] = React.useState('');
+  const [newPolicySource, setNewPolicySource] = React.useState<
+    StatutoryPolicy['source']
+  >('Model Cooperative Bye-Laws');
+  const [newPolicyEffectiveDate, setNewPolicyEffectiveDate] = React.useState(
+    () => new Date().toISOString().slice(0, 10),
+  );
+  const [newPolicySummary, setNewPolicySummary] = React.useState('');
+
   const [selectedPolicyId, setSelectedPolicyId] = React.useState(
     STATUTORY_POLICIES[0].id,
   );
@@ -276,11 +293,32 @@ export function GovernanceDashboardScreen() {
     toast.success(`Updated AGM & Executive Trustee dates for ${coopName}.`);
   };
 
+  const handleCreatePolicy = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPolicyTitle.trim() || !newPolicySummary.trim()) {
+      toast.error('Enter both a policy/bye-law title and summary.');
+      return;
+    }
+    const created: StatutoryPolicy = {
+      id: `POL-${String(policies.length + 1).padStart(2, '0')}-${Date.now()}`,
+      title: newPolicyTitle.trim(),
+      source: newPolicySource,
+      effectiveDate:
+        newPolicyEffectiveDate || new Date().toISOString().slice(0, 10),
+      summary: newPolicySummary.trim(),
+    };
+    setPolicies((prev) => [created, ...prev]);
+    setSelectedPolicyId(created.id);
+    setNewPolicyTitle('');
+    setNewPolicySummary('');
+    setCreatePolicyOpen(false);
+    toast.success(`Added "${created.title}" (${created.source}) to repository.`);
+  };
+
   const handleSendBroadcast = (e: React.FormEvent) => {
     e.preventDefault();
     const policy =
-      STATUTORY_POLICIES.find((p) => p.id === selectedPolicyId) ??
-      STATUTORY_POLICIES[0];
+      policies.find((p) => p.id === selectedPolicyId) ?? policies[0];
     const targetCoops =
       broadcastTargetLga === 'ALL'
         ? cooperatives
@@ -575,14 +613,128 @@ export function GovernanceDashboardScreen() {
         {activeTab === 'policies' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-4">
-              <div className="flex items-center gap-2">
-                <BookOpenCheck className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-bold text-foreground">
-                  Statutory Policies &amp; Bye-Laws Repository
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpenCheck className="h-4 w-4 text-primary" />
+                  <h2 className="text-sm font-bold text-foreground">
+                    Statutory Policies &amp; Bye-Laws Repository
+                  </h2>
+                </div>
+                {canManagePolicies && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={createPolicyOpen ? 'outline' : 'default'}
+                    onClick={() => setCreatePolicyOpen((prev) => !prev)}
+                  >
+                    <Plus className="me-1.5 h-3.5 w-3.5" />
+                    {createPolicyOpen
+                      ? 'Close Form'
+                      : 'Create Policy / Bye-Law'}
+                  </Button>
+                )}
               </div>
+
+              {createPolicyOpen && canManagePolicies && (
+                <form
+                  onSubmit={handleCreatePolicy}
+                  className="space-y-3 rounded-xl border border-dashed border-border bg-card-subtle/40 p-4 text-xs"
+                >
+                  <div>
+                    <Label
+                      htmlFor="new-policy-title"
+                      className="text-xs font-semibold"
+                    >
+                      Policy or Bye-Law Title *
+                    </Label>
+                    <Input
+                      id="new-policy-title"
+                      value={newPolicyTitle}
+                      onChange={(e) => setNewPolicyTitle(e.target.value)}
+                      placeholder="e.g. Bye-Law Art. 14 — Mandatory Electronic Passbook Audit"
+                      className="mt-1 h-9 text-xs"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label className="text-xs font-semibold">
+                        Legal / Regulatory Source *
+                      </Label>
+                      <Select
+                        value={newPolicySource}
+                        onValueChange={(v) =>
+                          setNewPolicySource(v as StatutoryPolicy['source'])
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Policy source"
+                          className="mt-1 h-9 text-xs"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Model Cooperative Bye-Laws">
+                            Model Cooperative Bye-Laws
+                          </SelectItem>
+                          <SelectItem value="Cooperative Societies Act">
+                            Cooperative Societies Act
+                          </SelectItem>
+                          <SelectItem value="Regulatory Circular">
+                            Regulatory Circular
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label
+                        htmlFor="new-policy-effective"
+                        className="text-xs font-semibold"
+                      >
+                        Effective Date *
+                      </Label>
+                      <DatePicker
+                        id="new-policy-effective"
+                        value={newPolicyEffectiveDate}
+                        onChange={setNewPolicyEffectiveDate}
+                        className="mt-1 h-9"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label
+                      htmlFor="new-policy-summary"
+                      className="text-xs font-semibold"
+                    >
+                      Summary &amp; Compliance Requirement *
+                    </Label>
+                    <Textarea
+                      id="new-policy-summary"
+                      value={newPolicySummary}
+                      onChange={(e) => setNewPolicySummary(e.target.value)}
+                      placeholder="Describe the statutory obligation or bye-law rule..."
+                      className="mt-1 h-20 text-xs"
+                      required
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCreatePolicyOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm">
+                      Save Policy / Bye-Law
+                    </Button>
+                  </div>
+                </form>
+              )}
+
               <div className="space-y-3">
-                {STATUTORY_POLICIES.map((policy) => (
+                {policies.map((policy) => (
                   <div
                     key={policy.id}
                     className="rounded-xl border border-border/70 bg-background p-4 space-y-1.5"
@@ -630,7 +782,7 @@ export function GovernanceDashboardScreen() {
                       <SelectValue placeholder="Choose policy" />
                     </SelectTrigger>
                     <SelectContent>
-                      {STATUTORY_POLICIES.map((p) => (
+                      {policies.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.title}
                         </SelectItem>

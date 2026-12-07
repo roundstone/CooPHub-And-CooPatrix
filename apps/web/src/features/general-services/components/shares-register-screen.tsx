@@ -31,6 +31,8 @@ import {
   PrintableDocumentModal,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
 import { useContextScopeStore } from '@/stores/use-context-scope-store';
@@ -45,6 +47,7 @@ interface ShareLedgerAdjustment {
 export function SharesRegisterScreen() {
   const { activeCountry, activeCooperativeName } = useContextScopeStore();
   const { members, coopatrixSetup } = useKadunaDemoStore();
+  const sharesPagination = usePagination(members, 20);
   const shareParValueNaira = coopatrixSetup.ordinaryShareParValueNaira;
   const minSharesRequired = coopatrixSetup.minimumOrdinaryShares;
 
@@ -219,7 +222,7 @@ export function SharesRegisterScreen() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {members.map((m) => {
+                {sharesPagination.paginatedItems.map((m) => {
                   const baseUnits = Math.floor(
                     m.shareCapitalNaira / Math.max(1, shareParValueNaira),
                   );
@@ -272,6 +275,15 @@ export function SharesRegisterScreen() {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={sharesPagination.page}
+            totalPages={sharesPagination.totalPages}
+            totalItems={sharesPagination.totalItems}
+            startIndex={sharesPagination.startIndex}
+            endIndex={sharesPagination.endIndex}
+            onPageChange={sharesPagination.setPage}
+            itemLabel="members"
+          />
         </div>
 
         {certificateDoc && (

@@ -12,3 +12,4 @@ export * from './pdf/printable-document-modal';
 export * from './dev-inspector-dock';
 export * from './brand-logo';
 export * from './error-page-view';
+export * from './pagination';

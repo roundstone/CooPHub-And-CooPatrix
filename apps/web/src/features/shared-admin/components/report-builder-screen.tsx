@@ -36,6 +36,8 @@ import {
   PrintableDocumentModal,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
@@ -488,6 +490,8 @@ export function ReportBuilderScreen() {
     activeCountry.name,
   ]);
 
+  const reportPagination = usePagination(filteredRows, 20);
+
   return (
     <RequirePermission permission="reports.build">
       <div className="space-y-6">
@@ -497,29 +501,6 @@ export function ReportBuilderScreen() {
           description="Build custom cross-module queries across CooPHuB and Coopatrix datasets, apply multi-condition filters, save reusable templates, and export CSV or printable reports."
           statusLabel={`${filteredRows.length} Records`}
           statusTone="info"
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {canExport && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCsv}
-                >
-                  <Download className="me-1.5 h-3.5 w-3.5" />
-                  Export CSV
-                </Button>
-              )}
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setPrintModalOpen(true)}
-              >
-                <Printer className="me-1.5 h-3.5 w-3.5" />
-                Print / Save PDF
-              </Button>
-            </div>
-          }
         />
 
         {/* Template Gallery */}
@@ -547,11 +528,10 @@ export function ReportBuilderScreen() {
                   key={tpl.id}
                   type="button"
                   onClick={() => handleLoadTemplate(tpl)}
-                  className={`rounded-xl border p-3.5 text-start transition-all ${
-                    isSelected
+                  className={`rounded-xl border p-3.5 text-start transition-all ${isSelected
                       ? 'border-primary bg-primary/[0.06] shadow-2xs'
                       : 'border-border bg-card-subtle/40 hover:border-primary/40 hover:bg-card'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <StatusBadge
@@ -630,11 +610,10 @@ export function ReportBuilderScreen() {
                       type="button"
                       onClick={() => toggleColumn(col.key)}
                       aria-pressed={active}
-                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        active
+                      className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors ${active
                           ? 'border-primary bg-primary text-primary-foreground'
                           : 'border-border bg-card-subtle text-muted-foreground hover:text-foreground'
-                      }`}
+                        }`}
                     >
                       {col.label}
                     </button>
@@ -784,12 +763,33 @@ export function ReportBuilderScreen() {
           aria-label="Report Query Output Table"
           className="rounded-2xl border border-border bg-card p-5 shadow-2xs space-y-4"
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-primary" />
               <h2 className="text-sm font-semibold text-foreground">
                 Live Query Output ({filteredRows.length} rows)
               </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canExport && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                >
+                  <Download className="me-1.5 h-3.5 w-3.5" />
+                  Export CSV
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setPrintModalOpen(true)}
+              >
+                <Printer className="me-1.5 h-3.5 w-3.5" />
+                Print / Save PDF
+              </Button>
             </div>
           </div>
 
@@ -799,77 +799,86 @@ export function ReportBuilderScreen() {
               onResetFilters={() => setFilters([])}
             />
           ) : (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Generated report data table"
-              className="overflow-x-auto max-h-[460px]"
-            >
-              <table className="w-full border-collapse text-start text-xs">
-                <thead className="sticky top-0 z-10 bg-card">
-                  <tr className="border-b border-border bg-card-subtle/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {visibleColumnDefs.map((col) => (
-                      <th
-                        key={col.key}
-                        className={`py-3 px-3 ${
-                          col.isCurrency || col.isNumeric
-                            ? 'text-end'
-                            : 'text-start'
-                        }`}
+            <>
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Generated report data table"
+                className="overflow-x-auto max-h-[460px]"
+              >
+                <table className="w-full border-collapse text-start text-xs">
+                  <thead className="sticky top-0 z-10 bg-card">
+                    <tr className="border-b border-border bg-card-subtle/80 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {visibleColumnDefs.map((col) => (
+                        <th
+                          key={col.key}
+                          className={`py-3 px-3 ${col.isCurrency || col.isNumeric
+                              ? 'text-end'
+                              : 'text-start'
+                            }`}
+                        >
+                          {col.label}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {reportPagination.paginatedItems.map((row, idx) => (
+                      <tr
+                        key={idx}
+                        className="hover:bg-card-subtle/50 transition-colors"
                       >
-                        {col.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredRows.map((row, idx) => (
-                    <tr
-                      key={idx}
-                      className="hover:bg-card-subtle/50 transition-colors"
-                    >
-                      {visibleColumnDefs.map((col, colIdx) => {
-                        const rawVal = row[col.key];
-                        const formatted = col.isCurrency
-                          ? formatCurrency(
+                        {visibleColumnDefs.map((col, colIdx) => {
+                          const rawVal = row[col.key];
+                          const formatted = col.isCurrency
+                            ? formatCurrency(
                               Number(rawVal ?? 0),
                               activeCountry.currencySymbol,
                               0,
                             )
-                          : col.isNumeric
-                            ? Number(rawVal ?? 0).toLocaleString()
-                            : String(rawVal ?? '—');
+                            : col.isNumeric
+                              ? Number(rawVal ?? 0).toLocaleString()
+                              : String(rawVal ?? '—');
 
-                        if (colIdx === 0) {
+                          if (colIdx === 0) {
+                            return (
+                              <th
+                                key={col.key}
+                                scope="row"
+                                className="py-3 px-3 text-start font-mono font-semibold text-primary whitespace-nowrap"
+                              >
+                                {formatted}
+                              </th>
+                            );
+                          }
+
                           return (
-                            <th
+                            <td
                               key={col.key}
-                              scope="row"
-                              className="py-3 px-3 text-start font-mono font-semibold text-primary whitespace-nowrap"
+                              className={`py-3 px-3 ${col.isCurrency || col.isNumeric
+                                  ? 'text-end font-mono tabular-nums font-semibold'
+                                  : 'text-start text-foreground'
+                                }`}
                             >
                               {formatted}
-                            </th>
+                            </td>
                           );
-                        }
-
-                        return (
-                          <td
-                            key={col.key}
-                            className={`py-3 px-3 ${
-                              col.isCurrency || col.isNumeric
-                                ? 'text-end font-mono tabular-nums font-semibold'
-                                : 'text-start text-foreground'
-                            }`}
-                          >
-                            {formatted}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={reportPagination.page}
+                totalPages={reportPagination.totalPages}
+                totalItems={reportPagination.totalItems}
+                startIndex={reportPagination.startIndex}
+                endIndex={reportPagination.endIndex}
+                onPageChange={reportPagination.setPage}
+                itemLabel="records"
+              />
+            </>
           )}
         </section>
 

@@ -54,6 +54,8 @@ import {
   PrintableDocumentModal,
   RequirePermission,
   StatusBadge,
+  TablePagination,
+  usePagination,
 } from '@/components/shared';
 import { usePermissions } from '@/lib/permissions/use-permissions';
 import { formatCurrency, formatDisplayDate } from '@/lib/utils/formatters';
@@ -360,6 +362,8 @@ export function MembershipDirectoryScreen() {
       return true;
     });
   }, [members, genderFilter, searchQuery]);
+
+  const membersPagination = usePagination(filteredMembers, 20);
 
   const selectedMember: KadunaCooperativeMember | undefined = React.useMemo(
     () =>
@@ -1063,7 +1067,7 @@ export function MembershipDirectoryScreen() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {filteredMembers.map((member) => {
+                    {membersPagination.paginatedItems.map((member) => {
                       const isSelected = selectedMember?.id === member.id;
                       const totalMemberSavings =
                         member.regularSavingsBalanceNaira +
@@ -1139,10 +1143,19 @@ export function MembershipDirectoryScreen() {
                   </tbody>
                 </table>
               </div>
+              <TablePagination
+                page={membersPagination.page}
+                totalPages={membersPagination.totalPages}
+                totalItems={membersPagination.totalItems}
+                startIndex={membersPagination.startIndex}
+                endIndex={membersPagination.endIndex}
+                onPageChange={membersPagination.setPage}
+                itemLabel="members"
+              />
             </div>
 
             {/* Right 6 Columns: Member 360° Profile Dossier (Shares, Savings, Target Savings & Loans) */}
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-6 sticky">
               {selectedMember ? (
                 <div className="rounded-2xl border border-border bg-card p-6 shadow-2xs space-y-5">
                   {/* Profile Header */}
@@ -1166,22 +1179,6 @@ export function MembershipDirectoryScreen() {
                               : 'warning'
                           }
                         />
-                        {selectedMember.kycStatus !== 'Verified' &&
-                          selectedMember.kycStatus !== 'KYC Verified' &&
-                          canOnboardMember && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              className="h-6 px-2 text-[11px]"
-                              onClick={() =>
-                                openKycVerificationModal(selectedMember)
-                              }
-                            >
-                              <ShieldCheck className="me-1 h-3 w-3" />
-                              Complete KYC Verification
-                            </Button>
-                          )}
                         <span className="text-xs text-muted-foreground">
                           Joined{' '}
                           {formatDisplayDate(
@@ -1205,15 +1202,31 @@ export function MembershipDirectoryScreen() {
                       </p>
                     </div>
 
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPassbookModalOpen(true)}
-                    >
-                      <Printer className="me-1.5 h-3.5 w-3.5" />
-                      Digital Passbook
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedMember.kycStatus !== 'Verified' &&
+                        selectedMember.kycStatus !== 'KYC Verified' &&
+                        canOnboardMember && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() =>
+                              openKycVerificationModal(selectedMember)
+                            }
+                          >
+                            <ShieldCheck className="me-1.5 h-3.5 w-3.5" />
+                            Complete KYC Verification
+                          </Button>
+                        )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPassbookModalOpen(true)}
+                      >
+                        <Printer className="me-1.5 h-3.5 w-3.5" />
+                        Digital Passbook
+                      </Button>
+                    </div>
                   </div>
 
                   {/* 4-Tile Member 360° Financial Position */}
